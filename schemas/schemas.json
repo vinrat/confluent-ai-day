@@ -1,0 +1,152 @@
+{
+  "schemas": {
+    "orders.events": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string"},
+        "name": {"type": "string"},
+        "email": {"type": "string"},
+        "company": {"type": "string"},
+        "plan": {"type": "string"},
+        "mrr": {"type": "number"},
+        "event_type": {"type": "string", "enum": ["order", "cart_abandoned"]},
+        "cart_value": {"type": "number"},
+        "items": {"type": "array", "items": {"type": "string"}},
+        "timestamp": {"type": "string", "format": "date-time"}
+      },
+      "required": ["customer_id", "event_type", "timestamp"]
+    },
+    "payments.events": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string"},
+        "name": {"type": "string"},
+        "event_type": {"type": "string", "enum": ["payment_failed", "payment_success"]},
+        "amount": {"type": "number"},
+        "currency": {"type": "string"},
+        "reason": {"type": "string"},
+        "retry_count": {"type": "integer"},
+        "timestamp": {"type": "string", "format": "date-time"}
+      },
+      "required": ["customer_id", "event_type", "amount", "timestamp"]
+    },
+    "support.tickets.v2": {
+      "$schema": "https://json-schema.org/draft/2019-09/schema",
+      "additionalProperties": false,
+      "description": "Schema for support ticket events in RevenueOS",
+      "properties": {
+        "company": {
+          "description": "Customer company name",
+          "type": "string"
+        },
+        "customer_id": {
+          "description": "Unique customer identifier",
+          "type": "string"
+        },
+        "email": {
+          "description": "Customer email address",
+          "format": "email",
+          "type": "string"
+        },
+        "event_type": {
+          "description": "Event type identifier",
+          "enum": [
+            "support_ticket"
+          ],
+          "type": "string"
+        },
+        "mrr": {
+          "description": "Monthly recurring revenue",
+          "minimum": 0,
+          "type": "number"
+        },
+        "name": {
+          "description": "Customer full name",
+          "type": "string"
+        },
+        "plan": {
+          "description": "Customer subscription plan",
+          "enum": [
+            "Free",
+            "Professional",
+            "Enterprise"
+          ],
+          "type": "string"
+        },
+        "severity": {
+          "description": "Ticket severity level",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "description": "Ticket subject line",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ticket_id": {
+          "description": "Unique ticket identifier (e.g., TKT-001)",
+          "pattern": "^[A-Z]+-[0-9]+$",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "Event timestamp in ISO 8601 format",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "customer_id",
+        "event_type",
+        "ticket_id",
+        "subject",
+        "severity",
+        "timestamp"
+      ],
+      "title": "Support Ticket Event",
+      "type": "object"
+    },
+    "email.engagement": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string"},
+        "name": {"type": "string"},
+        "event_type": {"type": "string", "enum": ["email_unsubscribe", "email_open", "email_click", "email_bounce"]},
+        "campaign": {"type": "string"},
+        "timestamp": {"type": "string", "format": "date-time"}
+      },
+      "required": ["customer_id", "event_type", "timestamp"]
+    },
+    "customer.risk.scores": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string"},
+        "risk_level": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+        "order_count": {"type": "integer"},
+        "ticket_count": {"type": "integer"},
+        "payment_failures": {"type": "integer"},
+        "email_unsubs": {"type": "integer"},
+        "window_start": {"type": "string", "format": "date-time"},
+        "window_end": {"type": "string", "format": "date-time"}
+      },
+      "required": ["customer_id", "risk_level"]
+    },
+    "agent.actions": {
+      "type": "object",
+      "properties": {
+        "customer_id": {"type": "string"},
+        "action": {"type": "string", "enum": ["retention_email", "slack_alert", "retry_payment", "escalate"]},
+        "status": {"type": "string", "enum": ["pending_approval", "approved", "executed", "rejected"]},
+        "revenue_at_risk": {"type": "number"},
+        "confidence": {"type": "number"},
+        "timestamp": {"type": "string", "format": "date-time"}
+      },
+      "required": ["customer_id", "action", "status"]
+    }
+  }
+}

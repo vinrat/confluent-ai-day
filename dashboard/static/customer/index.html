@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechCorp — Customer Portal</title>
+    <style>
+        :root {
+            --bg: #0b0b10; --surface: #13131d; --card: #1a1a28; --border: #252538;
+            --text: #e4e4f0; --muted: #6b7280; --accent: #6366f1; --success: #10b981;
+            --danger: #ef4444; --warning: #f59e0b; --cyan: #06b6d4;
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+            --mono: 'JetBrains Mono', 'Fira Code', monospace;
+            --radius: 12px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+        /* Animations */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes toastSlide { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes toastOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .animate-fade-up { animation: fadeUp 0.5s ease-out; }
+        .animate-scale-in { animation: scaleIn 0.3s ease-out; }
+        .animate-slide-right { animation: slideRight 0.4s ease-out; }
+        .shake { animation: shake 0.4s ease-out; }
+
+        /* Toaster */
+        .toaster { position: fixed; top: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+        .toast-item { padding: 14px 20px; border-radius: 10px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; pointer-events: auto; animation: toastSlide 0.4s ease-out; min-width: 300px; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+        .toast-item.removing { animation: toastOut 0.3s ease-in forwards; }
+        .toast-item.success { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); color: var(--success); }
+        .toast-item.error { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); }
+        .toast-item.info { background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); color: var(--accent); }
+        .toast-item.warning { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: var(--warning); }
+        .toast-icon { font-size: 18px; }
+        .toast-progress { position: absolute; bottom: 0; left: 0; height: 2px; border-radius: 0 0 10px 10px; animation: shrink linear forwards; }
+        .toast-item.success .toast-progress { background: var(--success); }
+        .toast-item.error .toast-progress { background: var(--danger); }
+        @keyframes shrink { from { width: 100%; } to { width: 0; } }
+
+        /* Nav */
+        nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 50; }
+        .nav-left { display: flex; align-items: center; gap: 20px; }
+        .nav-brand { font-size: 15px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; gap: 2px; }
+        .nav-link { padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; transition: all 0.2s; border: none; background: none; position: relative; }
+        .nav-link:hover { color: var(--text); background: rgba(99,102,241,0.08); }
+        .nav-link.active { color: var(--accent); background: rgba(99,102,241,0.12); }
+        .nav-right { display: flex; align-items: center; gap: 10px; }
+        .balance-chip { font-size: 11px; padding: 5px 12px; border-radius: 8px; background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); color: var(--success); font-weight: 700; font-family: var(--mono); }
+        .user-avatar { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #a855f7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+        .logout-btn { font-size: 11px; padding: 5px 10px; border-radius: 6px; background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; transition: all 0.2s; }
+        .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+        /* Pages */
+        .page { display: none; padding: 24px 32px; max-width: 1200px; margin: 0 auto; }
+        .page.active { display: block; animation: fadeIn 0.3s ease-out; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .page-title { font-size: 18px; font-weight: 700; }
+        .page-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+        /* Login */
+        .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: radial-gradient(ellipse at top, rgba(99,102,241,0.05), transparent 60%); }
+        .login-card { width: 400px; padding: 40px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; animation: fadeUp 0.6s ease-out; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .login-logo { text-align: center; margin-bottom: 24px; }
+        .login-logo span { font-size: 36px; display: block; margin-bottom: 8px; }
+        .login-logo h2 { font-size: 20px; font-weight: 700; }
+        .login-logo p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; outline: none; transition: all 0.2s; }
+        .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
+        .form-input.error { border-color: var(--danger); animation: shake 0.4s; }
+        .btn { width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent), #4f46e5); color: white; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.3); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary.loading { pointer-events: none; opacity: 0.7; }
+        .btn-primary.loading::after { content: ''; width: 16px; height: 16px; border: 2px solid white; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; position: absolute; right: 16px; top: 50%; margin-top: -8px; }
+        .btn-danger.loading { pointer-events: none; opacity: 0.7; }
+        .btn-danger.loading::after { content: ''; width: 16px; height: 16px; border: 2px solid var(--danger); border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; position: absolute; right: 16px; top: 50%; margin-top: -8px; }
+        .btn-outline.loading { pointer-events: none; opacity: 0.7; }
+        .btn-outline.loading::after { content: ''; width: 16px; height: 16px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; position: absolute; right: 16px; top: 50%; margin-top: -8px; }
+        .product-btn.loading { pointer-events: none; opacity: 0.7; position: relative; }
+        .product-btn.loading::after { content: ''; width: 12px; height: 12px; border: 2px solid white; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; margin-left: 6px; vertical-align: middle; }
+        .btn-danger { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+        .btn-danger:hover { background: rgba(239,68,68,0.2); }
+        .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+        .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-sm { width: auto; padding: 8px 14px; font-size: 12px; }
+        .demo-hint { text-align: center; margin-top: 16px; padding: 10px; border-radius: 8px; background: rgba(99,102,241,0.05); border: 1px solid rgba(99,102,241,0.1); font-size: 11px; color: var(--muted); }
+        .demo-hint code { color: var(--accent); font-family: var(--mono); }
+
+        /* Products */
+        .products-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .product-card { padding: 20px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); transition: all 0.3s; animation: fadeUp 0.4s ease-out backwards; position: relative; overflow: hidden; }
+        .product-card:nth-child(1) { animation-delay: 0.05s; }
+        .product-card:nth-child(2) { animation-delay: 0.1s; }
+        .product-card:nth-child(3) { animation-delay: 0.15s; }
+        .product-card:nth-child(4) { animation-delay: 0.2s; }
+        .product-card:nth-child(5) { animation-delay: 0.25s; }
+        .product-card:nth-child(6) { animation-delay: 0.3s; }
+        .product-card:nth-child(7) { animation-delay: 0.35s; }
+        .product-card:nth-child(8) { animation-delay: 0.4s; }
+        .product-card:nth-child(9) { animation-delay: 0.45s; }
+        .product-card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 10px 30px rgba(99,102,241,0.1); }
+        .product-card.out-of-stock { opacity: 0.6; }
+        .product-card.out-of-stock:hover { border-color: var(--danger); }
+        .product-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .product-icon { font-size: 32px; }
+        .stock-badge { font-size: 9px; padding: 3px 8px; border-radius: 4px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+        .stock-badge.in-stock { background: rgba(16,185,129,0.1); color: var(--success); }
+        .stock-badge.oos { background: rgba(239,68,68,0.1); color: var(--danger); }
+        .product-name { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+        .product-desc { font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; min-height: 34px; }
+        .product-footer { display: flex; align-items: center; justify-content: space-between; }
+        .product-price { font-size: 20px; font-weight: 800; color: var(--accent); font-family: var(--mono); }
+        .product-btn { padding: 8px 16px; border-radius: 8px; border: none; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .product-btn.buy { background: var(--accent); color: white; }
+        .product-btn.buy:hover { background: #4f46e5; transform: scale(1.05); }
+        .product-btn.oos { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+        .product-btn.oos:hover { background: rgba(239,68,68,0.2); }
+
+        /* Tables */
+        .table-card { border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); overflow: hidden; animation: fadeUp 0.4s ease-out; }
+        .table-card table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .table-card th { text-align: left; padding: 12px 16px; background: var(--surface); color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+        .table-card td { padding: 12px 16px; border-bottom: 1px solid rgba(37,37,56,0.5); }
+        .table-card tr:last-child td { border-bottom: none; }
+        .table-card tr { transition: background 0.2s; }
+        .table-card tr:hover { background: rgba(99,102,241,0.03); }
+        .badge { font-size: 9px; padding: 3px 8px; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+        .badge-success { background: rgba(16,185,129,0.12); color: var(--success); }
+        .badge-danger { background: rgba(239,68,68,0.12); color: var(--danger); }
+        .badge-warning { background: rgba(245,158,11,0.12); color: var(--warning); }
+        .badge-info { background: rgba(99,102,241,0.12); color: var(--accent); }
+
+        /* Ticket Form */
+        .form-card { padding: 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); margin-bottom: 20px; animation: fadeUp 0.4s ease-out; }
+        .form-card h3 { font-size: 14px; margin-bottom: 16px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; }
+
+        /* Subscription */
+        .sub-card { padding: 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); animation: fadeUp 0.4s ease-out; }
+        .sub-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .sub-plan-name { font-size: 22px; font-weight: 800; background: linear-gradient(135deg, var(--accent), #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sub-price-tag { font-size: 13px; color: var(--muted); margin-top: 2px; }
+        .sub-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+        .sub-stat { text-align: center; padding: 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+        .sub-stat-val { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+        .sub-stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; margin-top: 4px; letter-spacing: 0.5px; }
+        .sub-actions { display: flex; gap: 10px; }
+        .sub-actions .btn { flex: 1; }
+
+        /* Modal */
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; }
+        .modal-backdrop.open { display: flex; }
+        .modal-box { width: 420px; padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; animation: scaleIn 0.3s ease-out; }
+        .modal-box h3 { font-size: 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        .card-visual { padding: 18px; border-radius: 12px; background: linear-gradient(135deg, #1e1b4b, #312e81); margin-bottom: 20px; position: relative; overflow: hidden; }
+        .card-visual::after { content: ''; position: absolute; top: -50%; right: -50%; width: 100%; height: 100%; background: radial-gradient(circle, rgba(255,255,255,0.05), transparent); }
+        .card-chip { width: 32px; height: 24px; border-radius: 4px; background: linear-gradient(135deg, #fbbf24, #d97706); margin-bottom: 12px; }
+        .card-num { font-size: 16px; font-family: var(--mono); letter-spacing: 3px; margin-bottom: 12px; }
+        .card-row { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+        .modal-amount { font-size: 14px; margin-bottom: 16px; color: var(--muted); }
+        .modal-amount strong { color: var(--text); font-size: 18px; font-family: var(--mono); }
+        .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 12px; color: var(--warning); padding: 10px; border-radius: 8px; background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.15); }
+        .checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--warning); }
+        .modal-actions { display: flex; gap: 10px; }
+        .modal-actions .btn { flex: 1; }
+        .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+    </style>
+</head>
+<body>
+    <!-- Toaster Container -->
+    <div class="toaster" id="toaster"></div>
+
+    <!-- Payment Modal -->
+    <div class="modal-backdrop" id="payment-modal">
+        <div class="modal-box">
+            <h3>💳 Payment Gateway</h3>
+            <div class="card-visual">
+                <div class="card-chip"></div>
+                <div class="card-num">4242 •••• •••• 4242</div>
+                <div class="card-row">
+                    <span id="modal-card-name">SARAH CHEN</span>
+                    <span>12/26</span>
+                    <span>VISA</span>
+                </div>
+            </div>
+            <div class="modal-amount">Total: <strong id="modal-amount">$0.00</strong></div>
+            <div class="checkbox-row">
+                <input type="checkbox" id="simulate-fail">
+                <label for="simulate-fail">⚠️ Simulate payment failure (demo)</label>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" id="pay-btn" onclick="confirmPayment()">💳 Pay Now</button>
+                <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Discount Offer Modal (Human-in-the-Loop approved) -->
+    <div class="modal-backdrop" id="discount-modal">
+        <div class="modal-box">
+            <h3>🎉 Special Offer Just for You!</h3>
+            <div style="padding:18px; border-radius:12px; background:linear-gradient(135deg, rgba(16,185,129,0.1), rgba(99,102,241,0.1)); border:1px solid rgba(16,185,129,0.3); margin-bottom:20px; text-align:center;">
+                <div style="font-size:11px; color:var(--muted); text-transform:uppercase; margin-bottom:6px;">Your Account Manager approved a discount on</div>
+                <div style="font-size:18px; font-weight:700; margin-bottom:8px;" id="discount-product">—</div>
+                <div style="display:flex; align-items:center; justify-content:center; gap:12px;">
+                    <span style="font-size:16px; text-decoration:line-through; color:var(--muted);" id="discount-original">$0</span>
+                    <span style="font-size:12px; padding:4px 10px; border-radius:6px; background:rgba(16,185,129,0.15); color:var(--success); font-weight:700;" id="discount-pct">0% OFF</span>
+                    <span style="font-size:22px; font-weight:800; color:var(--success); font-family:var(--mono);" id="discount-new-price">$0</span>
+                </div>
+            </div>
+            <div style="font-size:11px; color:var(--muted); text-align:center; margin-bottom:16px;">⏰ This offer was personally approved by your account manager. Limited time!</div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="acceptDiscount()">🚀 Accept & Purchase</button>
+                <button class="btn btn-outline" onclick="closeDiscountModal()">No Thanks</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nav -->
+    <nav id="main-nav" style="display:none;">
+        <div class="nav-left">
+            <span class="nav-brand">🏪 TechCorp</span>
+            <div class="nav-links">
+                <button class="nav-link active" data-page="shop" onclick="navigate('shop', this)">🛍️ Shop</button>
+                <button class="nav-link" data-page="orders" onclick="navigate('orders', this)">📦 Orders</button>
+                <button class="nav-link" data-page="tickets" onclick="navigate('tickets', this)">🎫 Support</button>
+                <button class="nav-link" data-page="subscription" onclick="navigate('subscription', this)">📋 Plan</button>
+            </div>
+        </div>
+        <div class="nav-right">
+            <span class="balance-chip" id="nav-balance">$0.00</span>
+            <div class="user-avatar" id="nav-avatar">SC</div>
+            <button class="logout-btn" onclick="logout()">Sign Out</button>
+        </div>
+    </nav>
+
+    <!-- Login Page -->
+    <div class="page active" id="page-login">
+        <div class="login-page">
+            <div class="login-card">
+                <div class="login-logo">
+                    <h2>Customer Login</h2>
+                    <p>Sign in to your TechCorp account</p>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input class="form-input" type="email" id="login-email" value="vinodkumar.senrayar@gmail.com" placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input class="form-input" type="password" id="login-password" value="demo123" placeholder="••••••••" onkeydown="if(event.key==='Enter')login()">
+                </div>
+                <button class="btn btn-primary" id="login-btn" onclick="login()">Sign In</button>
+                <div class="demo-hint">Demo credentials: <code>vinodkumar.senrayar@gmail.com</code> / <code>demo123</code></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop Page -->
+    <div class="page" id="page-shop">
+        <div class="page-header">
+            <div><h1 class="page-title">🛍️ Product Store</h1><p class="page-subtitle">Browse add-ons and upgrades for your plan</p></div>
+        </div>
+        <div class="products-grid" id="products-grid"></div>
+    </div>
+
+    <!-- Orders Page -->
+    <div class="page" id="page-orders">
+        <div class="page-header"><div><h1 class="page-title">📦 My Orders</h1><p class="page-subtitle">Purchase history and order status</p></div></div>
+        <div class="table-card"><table><thead><tr><th>Order</th><th>Product</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="orders-body"></tbody></table></div>
+    </div>
+
+    <!-- Support Page -->
+    <div class="page" id="page-tickets">
+        <div class="page-header"><div><h1 class="page-title">🎫 Support Center</h1><p class="page-subtitle">File tickets and track resolutions</p></div></div>
+        
+        <!-- Ticket List -->
+        <div class="form-card" style="margin-bottom:16px; padding:16px 20px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                <h3 style="font-size:14px;">📋 My Tickets</h3>
+                <span style="font-size:11px; color:var(--muted);" id="ticket-count">0 tickets</span>
+            </div>
+            <div id="tickets-list" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="empty-state" style="padding:20px;">No tickets filed yet</div>
+            </div>
+        </div>
+
+        <!-- New Ticket Form -->
+        <div class="form-card">
+            <h3>✏️ Submit a New Ticket</h3>
+            <div class="form-row">
+                <div class="form-group"><label>Subject</label><input class="form-input" type="text" id="ticket-subject" placeholder="What went wrong?"></div>
+                <div class="form-group"><label>Severity</label><select id="ticket-severity"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="critical">Critical — Urgent</option></select></div>
+            </div>
+            <div class="form-group"><label>Description</label><textarea class="form-input" id="ticket-message" rows="3" placeholder="Describe the issue in detail..." style="resize:vertical;"></textarea></div>
+            <button class="btn btn-primary" id="submit-ticket-btn" onclick="submitTicket(this)">Submit Ticket</button>
+        </div>
+    </div>
+
+    <!-- Subscription Page -->
+    <div class="page" id="page-subscription">
+        <div class="page-header"><div><h1 class="page-title">📋 My Subscription</h1><p class="page-subtitle">Manage your plan and billing</p></div></div>
+        <div class="sub-card">
+            <div class="sub-top">
+                <div><div class="sub-plan-name" id="sub-plan">—</div><div class="sub-price-tag" id="sub-price">—</div></div>
+                <span class="badge badge-success" id="sub-status">Active</span>
+            </div>
+            <div class="sub-grid">
+                <div class="sub-stat"><div class="sub-stat-val" id="sub-balance">—</div><div class="sub-stat-lbl">Balance</div></div>
+                <div class="sub-stat"><div class="sub-stat-val" id="sub-next">—</div><div class="sub-stat-lbl">Next Billing</div></div>
+                <div class="sub-stat"><div class="sub-stat-val" id="sub-mrr">—</div><div class="sub-stat-lbl">MRR</div></div>
+                <div class="sub-stat"><div class="sub-stat-val" id="sub-since">—</div><div class="sub-stat-lbl">Member Since</div></div>
+            </div>
+            <div class="sub-actions">
+                <button class="btn btn-danger" id="cancel-sub-btn" onclick="cancelSubscription(this)">❌ Cancel Subscription</button>
+                <button class="btn btn-outline" id="unsub-email-btn" onclick="unsubscribeEmails(this)">📧 Unsubscribe Emails</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let token = sessionStorage.getItem('token') || null;
+    let currentUser = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
+    let pendingProduct = null;
+
+    // Restore session on page load
+    if (token && currentUser) {
+        document.getElementById('page-login').classList.remove('active');
+        document.getElementById('main-nav').style.display = 'flex';
+        document.getElementById('nav-avatar').textContent = currentUser.name.split(' ').map(n => n[0]).join('');
+        document.getElementById('modal-card-name').textContent = currentUser.name.toUpperCase();
+        updateBalance(currentUser.balance);
+        const lastPage = sessionStorage.getItem('currentPage') || 'shop';
+        document.getElementById(`page-${lastPage}`).classList.add('active');
+        document.querySelector(`.nav-link[data-page="${lastPage}"]`)?.classList.add('active');
+        if (lastPage === 'shop') loadProducts();
+        if (lastPage === 'orders') loadOrders();
+        if (lastPage === 'tickets') loadTickets();
+        if (lastPage === 'subscription') loadSubscription();
+        connectCustomerWs();
+    }
+
+    // === Toaster ===
+    function toast(message, type = 'info', duration = 3500) {
+        const toaster = document.getElementById('toaster');
+        const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+        const item = document.createElement('div');
+        item.className = `toast-item ${type}`;
+        item.innerHTML = `<span class="toast-icon">${icons[type]}</span><span>${message}</span><div class="toast-progress" style="animation-duration:${duration}ms;"></div>`;
+        toaster.appendChild(item);
+        setTimeout(() => { item.classList.add('removing'); setTimeout(() => item.remove(), 300); }, duration);
+    }
+
+    // === Auth ===
+    async function login() {
+        const btn = document.getElementById('login-btn');
+        const emailInput = document.getElementById('login-email');
+        const passInput = document.getElementById('login-password');
+        btn.classList.add('loading');
+
+        const res = await fetch('/api/auth/login', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email: emailInput.value, password: passInput.value })
+        });
+        const data = await res.json();
+        btn.classList.remove('loading');
+
+        if (!data.success) {
+            emailInput.classList.add('error');
+            passInput.classList.add('error');
+            toast('Invalid email or password', 'error');
+            setTimeout(() => { emailInput.classList.remove('error'); passInput.classList.remove('error'); }, 600);
+            return;
+        }
+
+        // JWT-style token (simplified for demo)
+        token = btoa(JSON.stringify({ id: data.customer.id, exp: Date.now() + 3600000 }));
+        currentUser = data.customer;
+        sessionStorage.setItem('token', token);
+        sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+
+        document.getElementById('main-nav').style.display = 'flex';
+        document.getElementById('nav-avatar').textContent = currentUser.name.split(' ').map(n => n[0]).join('');
+        document.getElementById('modal-card-name').textContent = currentUser.name.toUpperCase();
+        updateBalance(currentUser.balance);
+
+        toast(`Welcome back, ${currentUser.name}!`, 'success');
+        navigate('shop');
+        loadProducts();
+        connectCustomerWs();
+    }
+
+    function logout() {
+        token = null; currentUser = null;
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('currentUser');
+        document.getElementById('main-nav').style.display = 'none';
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page-login').classList.add('active');
+        toast('Signed out', 'info');
+    }
+
+    function updateBalance(bal) {
+        currentUser.balance = bal;
+        document.getElementById('nav-balance').textContent = `$${bal.toFixed(2)}`;
+    }
+
+    // === Navigation ===
+    function navigate(page, el) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(`page-${page}`).classList.add('active');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        if (el) el.classList.add('active');
+        else document.querySelector(`.nav-link[data-page="${page}"]`)?.classList.add('active');
+        sessionStorage.setItem('currentPage', page);
+
+        if (page === 'orders') loadOrders();
+        if (page === 'tickets') loadTickets();
+        if (page === 'subscription') loadSubscription();
+        if (page === 'shop') loadProducts();
+    }
+
+    // === Products ===
+    async function loadProducts() {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const grid = document.getElementById('products-grid');
+        grid.innerHTML = data.products.map(p => {
+            const oos = p.stock <= 0;
+            return `<div class="product-card ${oos ? 'out-of-stock' : ''}">
+                <div class="product-header">
+                    <span class="product-icon">${p.image || '📦'}</span>
+                    <span class="stock-badge ${oos ? 'oos' : 'in-stock'}">${oos ? '✗ Out of Stock' : `${p.stock} left`}</span>
+                </div>
+                <div class="product-name">${p.name}</div>
+                <div class="product-desc">${p.description}</div>
+                <div class="product-footer">
+                    <span class="product-price">$${p.price.toFixed(2)}</span>
+                    <button class="product-btn ${oos ? 'oos' : 'buy'}" onclick="buyProduct(${p.id}, ${p.price}, '${p.name}', ${oos})">${oos ? '🚫 Sold Out' : '🛒 Buy'}</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // === Purchase ===
+    function buyProduct(id, price, name, oos) {
+        if (oos) {
+            toast(`${name} is out of stock!`, 'error');
+            fetch(`/api/customer/${currentUser.id}/purchase`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ product_id: id, simulate_failure: false })
+            });
+            return;
+        }
+        pendingProduct = { id, price, name };
+        document.getElementById('modal-amount').textContent = `$${price.toFixed(2)}`;
+        document.getElementById('payment-modal').classList.add('open');
+    }
+
+    function closeModal() {
+        document.getElementById('payment-modal').classList.remove('open');
+        if (pendingProduct && currentUser) {
+            // Fire abandon-checkout event for human-in-the-loop discount
+            fetch(`/api/customer/${currentUser.id}/abandon-checkout`, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ product_id: pendingProduct.id, product_name: pendingProduct.name, product_price: pendingProduct.price })
+            });
+            toast('We noticed you cancelled — hang tight, we might have a deal for you!', 'info', 4000);
+        }
+        pendingProduct = null;
+    }
+
+    async function confirmPayment() {
+        if (!pendingProduct) return;
+        const btn = document.getElementById('pay-btn');
+        btn.classList.add('loading');
+        const simulateFail = document.getElementById('simulate-fail').checked;
+
+        const res = await fetch(`/api/customer/${currentUser.id}/purchase`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ product_id: pendingProduct.id, simulate_failure: simulateFail })
+        });
+        const data = await res.json();
+        btn.classList.remove('loading');
+        const purchased = pendingProduct;
+        pendingProduct = null; // Clear before closeModal to prevent abandon-checkout event
+        closeModal();
+
+        if (data.success) {
+            toast(`Purchased ${purchased.name}`, 'success');
+            updateBalance(data.balance);
+            loadProducts();
+        } else if (data.reason === 'out_of_stock') {
+            toast(`${data.product} is out of stock!`, 'error');
+        } else {
+            toast(`Payment declined — ${data.reason}`, 'error');
+        }
+        document.getElementById('simulate-fail').checked = false;
+    }
+
+    // === Orders ===
+    async function loadOrders() {
+        const res = await fetch(`/api/customer/${currentUser.id}/orders`);
+        const data = await res.json();
+        const tbody = document.getElementById('orders-body');
+        if (!data.orders.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No orders yet — go shopping!</td></tr>'; return; }
+        tbody.innerHTML = data.orders.map(o => `<tr>
+            <td style="font-family:var(--mono);">#${o.id}</td>
+            <td>${o.product_name || '—'}</td>
+            <td style="font-family:var(--mono);">$${o.amount.toFixed(2)}</td>
+            <td><span class="badge ${o.status === 'completed' ? 'badge-success' : 'badge-danger'}">${o.status}</span></td>
+            <td style="color:var(--muted);">${o.created_at || '—'}</td>
+        </tr>`).join('');
+    }
+
+    // === Tickets ===
+    async function loadTickets() {
+        const res = await fetch(`/api/customer/${currentUser.id}/tickets`);
+        const data = await res.json();
+        const container = document.getElementById('tickets-list');
+        const countEl = document.getElementById('ticket-count');
+        
+        if (!data.tickets.length) {
+            container.innerHTML = '<div class="empty-state" style="padding:20px;">No tickets filed yet</div>';
+            countEl.textContent = '0 tickets';
+            return;
+        }
+        
+        countEl.textContent = `${data.tickets.length} ticket${data.tickets.length > 1 ? 's' : ''}`;
+        container.innerHTML = data.tickets.map(t => {
+            const severityColor = t.severity === 'critical' ? 'var(--danger)' : t.severity === 'high' ? 'var(--warning)' : t.severity === 'medium' ? 'var(--cyan)' : 'var(--muted)';
+            const statusBadge = t.status === 'answered' 
+                ? '<span style="font-size:9px; padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.12); color:var(--success); font-weight:700;">ANSWERED</span>'
+                : '<span style="font-size:9px; padding:2px 8px; border-radius:4px; background:rgba(245,158,11,0.12); color:var(--warning); font-weight:700;">OPEN</span>';
+            
+            let threadHtml = '';
+            if (t.response) {
+                const answer = t.response.answer.replace(/```json[\\s\\S]*?```/g, '').replace(/[\n\r]+/g, ' ').trim();
+                threadHtml = `<div class="ticket-thread" id="thread-${t.ticket_id}" style="display:none; margin-top:10px; padding:12px; border-radius:8px; background:var(--surface); border:1px solid var(--border);">
+                    <div style="margin-bottom:10px; padding:10px; border-radius:6px; background:rgba(99,102,241,0.05); border-left:3px solid var(--accent);">
+                        <div style="font-size:10px; color:var(--muted); margin-bottom:4px;">You · ${t.created_at || ''}</div>
+                        <div style="font-size:12px; color:var(--text);">${t.message || t.subject}</div>
+                    </div>
+                    <div style="padding:10px; border-radius:6px; background:rgba(16,185,129,0.05); border-left:3px solid var(--success);">
+                        <div style="font-size:10px; color:var(--success); font-weight:600; margin-bottom:4px;">🤖 AI Support${t.response.confidence ? ` · ${(t.response.confidence*100).toFixed(0)}% confidence` : ''}${t.response.source_document ? ` · Source: ${t.response.source_document}` : ''}</div>
+                        <div style="font-size:12px; color:var(--text); line-height:1.6;">${answer}</div>
+                    </div>
+                </div>`;
+            } else {
+                threadHtml = `<div class="ticket-thread" id="thread-${t.ticket_id}" style="display:none; margin-top:10px; padding:12px; border-radius:8px; background:var(--surface); border:1px solid var(--border);">
+                    <div style="margin-bottom:10px; padding:10px; border-radius:6px; background:rgba(99,102,241,0.05); border-left:3px solid var(--accent);">
+                        <div style="font-size:10px; color:var(--muted); margin-bottom:4px;">You · ${t.created_at || ''}</div>
+                        <div style="font-size:12px; color:var(--text);">${t.message || t.subject}</div>
+                    </div>
+                    <div style="padding:10px; border-radius:6px; background:rgba(245,158,11,0.05); border-left:3px solid var(--warning);">
+                        <div style="font-size:11px; color:var(--warning); animation: pulse 1.5s infinite;">Waiting for next available Agent...</div>
+                    </div>
+                </div>`;
+            }
+            
+            return `<div style="border:1px solid var(--border); border-radius:10px; padding:12px 16px; cursor:pointer; transition:all 0.2s; background:var(--card);" onclick="toggleThread('${t.ticket_id}')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <span style="font-family:var(--mono); font-size:11px; color:var(--accent); font-weight:600;">${t.ticket_id}</span>
+                        <span style="font-size:13px; font-weight:500; color:var(--text);">${t.subject}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:9px; padding:2px 8px; border-radius:4px; background:rgba(0,0,0,0.2); color:${severityColor}; font-weight:700; text-transform:uppercase;">${t.severity}</span>
+                        ${statusBadge}
+                        <span style="font-size:10px; color:var(--muted);">${t.created_at ? t.created_at.split(' ')[0] : ''}</span>
+                        <span style="font-size:10px; color:var(--muted); transition:transform 0.2s;" id="arrow-${t.ticket_id}">▶</span>
+                    </div>
+                </div>
+                ${threadHtml}
+            </div>`;
+        }).join('');
+    }
+
+    function toggleThread(ticketId) {
+        const thread = document.getElementById(`thread-${ticketId}`);
+        const arrow = document.getElementById(`arrow-${ticketId}`);
+        if (thread.style.display === 'none') {
+            thread.style.display = 'block';
+            arrow.textContent = '▼';
+        } else {
+            thread.style.display = 'none';
+            arrow.textContent = '▶';
+        }
+    }
+
+    async function submitTicket(btn) {
+        const subject = document.getElementById('ticket-subject').value;
+        const message = document.getElementById('ticket-message').value;
+        const severity = document.getElementById('ticket-severity').value;
+        if (!subject) { toast('Please enter a subject', 'warning'); return; }
+
+        btn.classList.add('loading');
+        btn.textContent = 'Submitting...';
+
+        await fetch(`/api/customer/${currentUser.id}/ticket`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ subject, message, severity })
+        });
+
+        btn.classList.remove('loading');
+        btn.textContent = 'Submit Ticket';
+        toast('Support ticket submitted', 'success');
+        document.getElementById('ticket-subject').value = '';
+        document.getElementById('ticket-message').value = '';
+        loadTickets();
+    }
+
+    // === Subscription ===
+    async function loadSubscription() {
+        const res = await fetch(`/api/customer/${currentUser.id}/subscription`);
+        const data = await res.json();
+        const sub = data.subscription;
+        document.getElementById('sub-plan').textContent = sub ? sub.plan + ' Plan' : 'No Plan';
+        document.getElementById('sub-price').textContent = sub ? `$${sub.price}/month` : '—';
+        document.getElementById('sub-status').textContent = sub ? sub.status : 'none';
+        document.getElementById('sub-status').className = `badge ${sub?.status === 'active' ? 'badge-success' : 'badge-danger'}`;
+        document.getElementById('sub-next').textContent = sub?.next_billing || '—';
+        document.getElementById('sub-since').textContent = sub?.created_at?.split(' ')[0] || '—';
+        document.getElementById('sub-balance').textContent = `$${currentUser.balance.toFixed(0)}`;
+        document.getElementById('sub-mrr').textContent = `$${currentUser.mrr}`;
+    }
+
+    async function cancelSubscription(btn) {
+        if (!confirm('Are you sure you want to cancel your subscription?')) return;
+        btn.classList.add('loading');
+        btn.textContent = 'Cancelling...';
+
+        await fetch(`/api/customer/${currentUser.id}/cancel`, { method: 'POST' });
+
+        btn.classList.remove('loading');
+        btn.textContent = '❌ Cancel Subscription';
+        toast('Cancellation request submitted', 'error');
+        loadSubscription();
+    }
+
+    async function unsubscribeEmails(btn) {
+        btn.classList.add('loading');
+        btn.textContent = 'Unsubscribing...';
+
+        await fetch(`/api/customer/${currentUser.id}/unsubscribe`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ campaign: 'all_emails' })
+        });
+
+        btn.classList.remove('loading');
+        btn.textContent = '📧 Unsubscribe Emails';
+        toast('Unsubscribed from all marketing emails', 'warning');
+    }
+
+    // === WebSocket for discount offers ===
+    let customerWs = null;
+    function connectCustomerWs() {
+        customerWs = new WebSocket(`ws://${window.location.host}/ws`);
+        customerWs.onmessage = (event) => {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'discount_offer' && msg.data.customer_id === currentUser.id) {
+                showDiscountOffer(msg.data);
+            }
+            if (msg.type === 'ticket_response' && msg.data.customer_id === currentUser.id) {
+                toast('🤖 AI responded to your ticket! Check Support tab.', 'success', 5000);
+                // If on tickets page, refresh. Otherwise show nav indicator.
+                if (document.getElementById('page-tickets').classList.contains('active')) {
+                    loadTickets();
+                } else {
+                    const supportTab = document.querySelector('.nav-link[data-page="tickets"]');
+                    if (supportTab) supportTab.style.boxShadow = '0 0 8px var(--success)';
+                }
+            }
+        };
+        customerWs.onclose = () => setTimeout(connectCustomerWs, 2000);
+    }
+
+    function showDiscountOffer(data) {
+        document.getElementById('discount-product').textContent = data.product_name;
+        document.getElementById('discount-original').textContent = `$${data.original_price.toFixed(2)}`;
+        document.getElementById('discount-pct').textContent = `${data.discount_pct}%`;
+        document.getElementById('discount-new-price').textContent = `$${data.discounted_price.toFixed(2)}`;
+        document.getElementById('discount-modal').classList.add('open');
+        // Store for redemption
+        window._discountOffer = data;
+    }
+
+    function closeDiscountModal() {
+        document.getElementById('discount-modal').classList.remove('open');
+    }
+
+    async function acceptDiscount() {
+        const btn = document.querySelector('#discount-modal .btn-primary');
+        btn.classList.add('loading');
+        btn.textContent = 'Processing...';
+
+        const res = await fetch(`/api/customer/${currentUser.id}/purchase-discounted`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({})
+        });
+        const data = await res.json();
+
+        btn.classList.remove('loading');
+        btn.textContent = '🚀 Accept & Purchase';
+        closeDiscountModal();
+        if (data.success) {
+            toast(`🎉 ${data.message}`, 'success', 5000);
+            updateBalance(data.balance);
+            loadProducts();
+        } else {
+            toast(data.error || 'Failed to redeem discount', 'error');
+        }
+    }
+
+    // Connect WS after login
+    </script>
+</body>
+</html>

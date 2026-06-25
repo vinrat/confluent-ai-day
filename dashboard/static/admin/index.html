@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RevenueOS — Admin Dashboard</title>
+    <style>
+        :root { --bg:#090910; --surface:#11111a; --card:#161622; --border:#1f1f32; --text:#e4e4f0; --muted:#5a6070; --accent:#6366f1; --success:#10b981; --danger:#ef4444; --warning:#f59e0b; --cyan:#06b6d4; --purple:#a855f7; --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen,Ubuntu,"Fira Sans","Droid Sans","Helvetica Neue",sans-serif; --mono:'JetBrains Mono',monospace; --radius:10px; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(15px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+        /* Login */
+        .login-page { display:flex; align-items:center; justify-content:center; min-height:100vh; background:radial-gradient(ellipse at top,rgba(99,102,241,0.04),transparent 60%); }
+        .login-card { width:380px; padding:36px; background:var(--card); border:1px solid var(--border); border-radius:14px; animation:fadeUp 0.5s; box-shadow:0 20px 60px rgba(0,0,0,0.4); }
+        .login-card h2 { font-size:18px; text-align:center; margin-bottom:4px; }
+        .login-card p { font-size:11px; color:var(--muted); text-align:center; margin-bottom:20px; }
+        .fg { margin-bottom:14px; }
+        .fg label { font-size:10px; color:var(--muted); display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
+        .fg input { width:100%; padding:11px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:13px; outline:none; transition:border 0.2s; }
+        .fg input:focus { border-color:var(--accent); }
+        .fg input.err { border-color:var(--danger); animation:shake 0.4s; }
+        .btn { width:100%; padding:11px; border-radius:8px; border:none; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.2s; }
+        .btn-p { background:linear-gradient(135deg,var(--accent),#4f46e5); color:#fff; }
+        .btn-p:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(99,102,241,0.3); }
+        .hint { text-align:center; margin-top:14px; font-size:10px; color:var(--muted); padding:8px; border-radius:6px; background:rgba(99,102,241,0.04); border:1px solid rgba(99,102,241,0.1); }
+        .hint code { color:var(--accent); font-family:var(--mono); }
+
+        /* Dashboard */
+        #dashboard { display:none; }
+        #dashboard.active { display:block; }
+        nav { background:var(--surface); border-bottom:1px solid var(--border); padding:0 24px; display:flex; align-items:center; justify-content:space-between; height:52px; position:sticky; top:0; z-index:50; }
+        .nav-brand { font-size:13px; font-weight:700; color:var(--accent); }
+        .nav-right { display:flex; align-items:center; gap:10px; font-size:11px; color:var(--muted); }
+        .nav-right strong { color:var(--text); }
+        .nav-tabs { display:flex; gap:2px; }
+        .nav-tab { padding:7px 12px; border-radius:6px; font-size:11px; font-weight:500; color:var(--muted); cursor:pointer; border:none; background:none; transition:all 0.2s; }
+        .nav-tab:hover { color:var(--text); background:rgba(99,102,241,0.06); }
+        .nav-tab.active { color:var(--accent); background:rgba(99,102,241,0.1); }
+
+        .page { display:none; padding:20px 24px; max-width:1300px; margin:0 auto; }
+        .page.active { display:block; animation:fadeUp 0.3s; }
+        .page-title { font-size:15px; font-weight:700; margin-bottom:18px; }
+
+        /* Stats Grid */
+        .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:20px; }
+        .stat { padding:16px; border-radius:var(--radius); background:var(--card); border:1px solid var(--border); text-align:center; }
+        .stat-v { font-size:22px; font-weight:800; font-family:var(--mono); }
+        .stat-v.green { color:var(--success); }
+        .stat-v.red { color:var(--danger); }
+        .stat-v.blue { color:var(--accent); }
+        .stat-v.yellow { color:var(--warning); }
+        .stat-v.cyan { color:var(--cyan); }
+        .stat-l { font-size:9px; color:var(--muted); text-transform:uppercase; margin-top:3px; letter-spacing:0.4px; }
+
+        /* Tables */
+        .tcard { border-radius:var(--radius); background:var(--card); border:1px solid var(--border); overflow:hidden; margin-bottom:16px; }
+        .tcard-h { padding:10px 14px; border-bottom:1px solid var(--border); font-size:11px; font-weight:600; color:var(--muted); background:var(--surface); }
+        .tcard table { width:100%; border-collapse:collapse; font-size:11px; }
+        .tcard th { text-align:left; padding:8px 12px; color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:0.4px; background:var(--surface); }
+        .tcard td { padding:8px 12px; border-bottom:1px solid rgba(31,31,50,0.5); }
+        .tcard tr:last-child td { border-bottom:none; }
+        .badge { font-size:8px; padding:2px 6px; border-radius:3px; font-weight:700; text-transform:uppercase; }
+        .b-green { background:rgba(16,185,129,0.12); color:var(--success); }
+        .b-red { background:rgba(239,68,68,0.12); color:var(--danger); }
+        .b-yellow { background:rgba(245,158,11,0.12); color:var(--warning); }
+        .b-blue { background:rgba(99,102,241,0.12); color:var(--accent); }
+
+        /* Kafka Section */
+        .kafka-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-bottom:16px; }
+        .kafka-box { padding:12px; border-radius:8px; background:var(--surface); border:1px solid var(--border); text-align:center; }
+        .kafka-box .topic { font-size:9px; color:var(--cyan); font-family:var(--mono); margin-bottom:4px; word-break:break-all; }
+        .kafka-box .count { font-size:16px; font-weight:800; font-family:var(--mono); color:var(--text); }
+        .kafka-box .lbl { font-size:8px; color:var(--muted); text-transform:uppercase; }
+
+        .cg-grid { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+        .cg-item { padding:8px 12px; border-radius:6px; background:var(--surface); border:1px solid var(--border); font-size:10px; display:flex; align-items:center; gap:6px; }
+        .cg-dot { width:6px; height:6px; border-radius:50%; background:var(--success); }
+        .cg-name { font-family:var(--mono); color:var(--text); }
+
+        /* Two Column */
+        .two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+
+        /* Live Feed */
+        .feed { max-height:250px; overflow-y:auto; }
+        .feed-item { padding:8px 12px; border-bottom:1px solid rgba(31,31,50,0.3); font-size:10px; color:var(--muted); }
+        .feed-item strong { color:var(--text); }
+        .feed-item .time { font-family:var(--mono); font-size:9px; color:var(--muted); }
+    </style>
+</head>
+<body>
+    <!-- Login -->
+    <div id="login-section">
+        <div class="login-page">
+            <div class="login-card">
+                <h2>Admin Login</h2>
+                <p>RevenueOS System Administration</p>
+                <div class="fg"><label>Email</label><input type="email" id="l-email" value="admin@revenueos.io"></div>
+                <div class="fg"><label>Password</label><input type="password" id="l-pass" value="demo123" onkeydown="if(event.key==='Enter')doLogin()"></div>
+                <button class="btn btn-p" onclick="doLogin()">Sign In</button>
+                <div class="hint">Demo: <code>admin@revenueos.io</code> / <code>demo123</code></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard">
+        <nav>
+            <span class="nav-brand">RevenueOS Admin</span>
+            <div class="nav-tabs">
+                <button class="nav-tab active" onclick="showTab('overview',this)">Overview</button>
+                <button class="nav-tab" onclick="showTab('kafka',this)">Kafka</button>
+                <button class="nav-tab" onclick="showTab('customers',this)">Customers</button>
+                <button class="nav-tab" onclick="showTab('activity',this)">Activity</button>
+            </div>
+            <div class="nav-right"><strong id="admin-name">—</strong> · Admin</div>
+        </nav>
+
+        <!-- Overview -->
+        <div class="page active" id="page-overview">
+            <div class="page-title">System Overview</div>
+            <div class="stats" id="stats-grid"></div>
+            <div class="two-col">
+                <div class="tcard"><div class="tcard-h">Recent Tickets</div><table><thead><tr><th>Customer</th><th>Subject</th><th>Severity</th><th>Status</th></tr></thead><tbody id="tb-tickets"></tbody></table></div>
+                <div class="tcard"><div class="tcard-h">Recent Payments</div><table><thead><tr><th>Customer</th><th>Amount</th><th>Status</th><th>Reason</th></tr></thead><tbody id="tb-payments"></tbody></table></div>
+            </div>
+        </div>
+
+        <!-- Kafka -->
+        <div class="page" id="page-kafka">
+            <div class="page-title">Confluent Kafka — Infrastructure</div>
+            <div class="stats" style="grid-template-columns:repeat(4,1fr);">
+                <div class="stat"><div class="stat-v cyan" id="k-produced">0</div><div class="stat-l">Produced</div></div>
+                <div class="stat"><div class="stat-v green" id="k-consumed">0</div><div class="stat-l">Consumed</div></div>
+                <div class="stat"><div class="stat-v blue" id="k-topics">6</div><div class="stat-l">Topics</div></div>
+                <div class="stat"><div class="stat-v yellow" id="k-groups">3</div><div class="stat-l">Consumer Groups</div></div>
+            </div>
+            <div class="page-title" style="font-size:12px;">Topics</div>
+            <div class="kafka-grid" id="kafka-topics"></div>
+            <div class="page-title" style="font-size:12px;">Consumer Groups</div>
+            <div class="cg-grid" id="cg-grid"></div>
+            <div class="tcard"><div class="tcard-h">Pipeline Events (Topic → Topic flow)</div><div class="feed" id="pipeline-feed"></div></div>
+        </div>
+
+        <!-- Customers -->
+        <div class="page" id="page-customers">
+            <div class="page-title">Customers & Employees</div>
+            <div class="two-col">
+                <div class="tcard"><div class="tcard-h">Customers</div><table><thead><tr><th>Name</th><th>Company</th><th>Plan</th><th>MRR</th><th>Balance</th></tr></thead><tbody id="tb-customers"></tbody></table></div>
+                <div class="tcard"><div class="tcard-h">Employees</div><table><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody id="tb-employees"></tbody></table></div>
+            </div>
+        </div>
+
+        <!-- Activity -->
+        <div class="page" id="page-activity">
+            <div class="page-title">Live Activity Stream</div>
+            <div class="tcard"><div class="tcard-h">Real-Time Events (WebSocket)</div><div class="feed" id="live-feed" style="max-height:500px;"><div style="padding:20px;text-align:center;color:var(--muted);font-size:11px;">Waiting for events...</div></div></div>
+        </div>
+    </div>
+
+    <script>
+    let admin = null;
+    let ws = null;
+
+    async function doLogin() {
+        const email = document.getElementById('l-email').value;
+        const pass = document.getElementById('l-pass').value;
+        const res = await fetch('/api/auth/admin-login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password:pass}) });
+        const data = await res.json();
+        if (!data.success) { document.getElementById('l-email').classList.add('err'); setTimeout(()=>document.getElementById('l-email').classList.remove('err'),600); return; }
+        admin = data.admin;
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('dashboard').classList.add('active');
+        document.getElementById('admin-name').textContent = admin.name;
+        loadAnalytics();
+        connectWS();
+        setInterval(loadAnalytics, 8000);
+    }
+
+    function showTab(tab, el) {
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+        document.getElementById(`page-${tab}`).classList.add('active');
+        document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    async function loadAnalytics() {
+        const res = await fetch('/api/admin/analytics');
+        const d = await res.json();
+        const s = d.summary;
+
+        // Stats
+        document.getElementById('stats-grid').innerHTML = `
+            <div class="stat"><div class="stat-v blue">${s.total_customers}</div><div class="stat-l">Customers</div></div>
+            <div class="stat"><div class="stat-v green">$${s.total_revenue.toFixed(0)}</div><div class="stat-l">Revenue</div></div>
+            <div class="stat"><div class="stat-v yellow">${s.open_tickets}</div><div class="stat-l">Open Tickets</div></div>
+            <div class="stat"><div class="stat-v red">${s.payment_failure_rate}%</div><div class="stat-l">Failure Rate</div></div>
+            <div class="stat"><div class="stat-v cyan">$${s.total_mrr.toFixed(0)}</div><div class="stat-l">Total MRR</div></div>
+        `;
+
+        // Kafka
+        const k = d.kafka;
+        document.getElementById('k-produced').textContent = k.produced_count;
+        document.getElementById('k-consumed').textContent = k.consumed_count;
+        const topicsGrid = document.getElementById('kafka-topics');
+        topicsGrid.innerHTML = Object.entries(k.topics).map(([name,v])=>`
+            <div class="kafka-box"><div class="topic">${name}</div><div class="count">${v.produced}</div><div class="lbl">produced</div></div>
+        `).join('');
+        const cgGrid = document.getElementById('cg-grid');
+        cgGrid.innerHTML = Object.entries(k.consumer_groups).map(([name,v])=>`
+            <div class="cg-item"><span class="cg-dot"></span><span class="cg-name">${name}</span></div>
+        `).join('');
+
+        // Tickets
+        document.getElementById('tb-tickets').innerHTML = d.recent_tickets.map(t=>`
+            <tr><td>${t.customer_name||'—'}</td><td>${t.subject}</td><td><span class="badge ${t.severity==='critical'?'b-red':t.severity==='high'?'b-yellow':'b-blue'}">${t.severity}</span></td><td><span class="badge b-yellow">${t.status}</span></td></tr>
+        `).join('') || '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No tickets</td></tr>';
+
+        // Payments
+        document.getElementById('tb-payments').innerHTML = d.recent_payments.map(p=>`
+            <tr><td>${p.customer_name||'—'}</td><td style="font-family:var(--mono);">$${p.amount.toFixed(2)}</td><td><span class="badge ${p.status==='success'?'b-green':'b-red'}">${p.status}</span></td><td style="color:var(--muted);">${p.failure_reason||'—'}</td></tr>
+        `).join('') || '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No payments</td></tr>';
+
+        // Customers
+        document.getElementById('tb-customers').innerHTML = d.customers.map(c=>`
+            <tr><td>${c.name}</td><td>${c.company}</td><td><span class="badge b-blue">${c.plan}</span></td><td style="font-family:var(--mono);">$${c.mrr}</td><td style="font-family:var(--mono);">$${c.balance.toFixed(0)}</td></tr>
+        `).join('');
+
+        // Employees
+        document.getElementById('tb-employees').innerHTML = d.employees.map(e=>`
+            <tr><td>${e.name}</td><td style="font-family:var(--mono);">${e.email}</td><td>${e.role}</td></tr>
+        `).join('');
+    }
+
+    function connectWS() {
+        ws = new WebSocket(`ws://${window.location.host}/ws`);
+        ws.onmessage = (e) => {
+            const msg = JSON.parse(e.data);
+            addLiveEvent(msg);
+            if (msg.type === 'pipeline_step') addPipelineEvent(msg.data);
+        };
+        ws.onclose = () => setTimeout(connectWS, 2000);
+    }
+
+    function addLiveEvent(msg) {
+        const feed = document.getElementById('live-feed');
+        const empty = feed.querySelector('div[style]');
+        if (empty) empty.remove();
+        const item = document.createElement('div');
+        item.className = 'feed-item';
+        const now = new Date().toLocaleTimeString();
+        item.innerHTML = `<span class="time">${now}</span> — <strong>${msg.type}</strong>: ${JSON.stringify(msg.data).slice(0,120)}...`;
+        feed.prepend(item);
+        while (feed.children.length > 50) feed.lastChild.remove();
+    }
+
+    function addPipelineEvent(data) {
+        const feed = document.getElementById('pipeline-feed');
+        const item = document.createElement('div');
+        item.className = 'feed-item';
+        const now = new Date().toLocaleTimeString();
+        item.innerHTML = `<span class="time">${now}</span> — <strong>${data.step}</strong> → ${data.topic || ''} ${data.risk_level || data.action || data.event_type || ''}`;
+        feed.prepend(item);
+    }
+    </script>
+</body>
+</html>

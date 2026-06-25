@@ -1,0 +1,115 @@
+{
+  "connectors": [
+    {
+      "name": "shopify-orders-source",
+      "description": "Pulls order events from Shopify Webhooks into orders.events topic",
+      "config": {
+        "connector.class": "io.confluent.connect.http.HttpSourceConnector",
+        "kafka.topic": "orders.events",
+        "url": "https://your-store.myshopify.com/admin/api/2024-01/webhooks.json",
+        "http.request.method": "GET",
+        "http.auth.type": "HEADER",
+        "http.auth.header.name": "X-Shopify-Access-Token",
+        "http.auth.header.value": "<SHOPIFY_ACCESS_TOKEN>",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.confluent.connect.json.JsonSchemaConverter",
+        "value.converter.schema.registry.url": "https://psrc-xxxxx.us-east-2.aws.confluent.cloud",
+        "tasks.max": "1",
+        "poll.interval.ms": "5000"
+      }
+    },
+    {
+      "name": "stripe-payments-source",
+      "description": "Consumes Stripe payment events into payments.events topic",
+      "config": {
+        "connector.class": "io.confluent.connect.http.HttpSourceConnector",
+        "kafka.topic": "payments.events",
+        "url": "https://api.stripe.com/v1/events",
+        "http.request.method": "GET",
+        "http.auth.type": "HEADER",
+        "http.auth.header.name": "Authorization",
+        "http.auth.header.value": "Bearer <STRIPE_SECRET_KEY>",
+        "http.request.params": "type=payment_intent.payment_failed&limit=10",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.confluent.connect.json.JsonSchemaConverter",
+        "tasks.max": "1",
+        "poll.interval.ms": "10000"
+      }
+    },
+    {
+      "name": "zendesk-tickets-source",
+      "description": "Syncs Zendesk support tickets into support.tickets topic",
+      "config": {
+        "connector.class": "io.confluent.connect.http.HttpSourceConnector",
+        "kafka.topic": "support.tickets",
+        "url": "https://yourcompany.zendesk.com/api/v2/tickets/recent.json",
+        "http.auth.type": "BASIC",
+        "http.auth.user": "<ZENDESK_EMAIL>/token",
+        "http.auth.password": "<ZENDESK_API_TOKEN>",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.confluent.connect.json.JsonSchemaConverter",
+        "tasks.max": "1",
+        "poll.interval.ms": "15000"
+      }
+    },
+    {
+      "name": "sendgrid-email-source",
+      "description": "Tracks email engagement (opens, clicks, unsubscribes) via SendGrid webhooks",
+      "config": {
+        "connector.class": "io.confluent.connect.http.HttpSourceConnector",
+        "kafka.topic": "email.engagement",
+        "url": "https://api.sendgrid.com/v3/messages",
+        "http.auth.type": "HEADER",
+        "http.auth.header.name": "Authorization",
+        "http.auth.header.value": "Bearer <SENDGRID_API_KEY>",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.confluent.connect.json.JsonSchemaConverter",
+        "tasks.max": "1",
+        "poll.interval.ms": "30000"
+      }
+    },
+    {
+      "name": "ses-email-sink",
+      "description": "Sends approved AI-generated emails via AWS SES (sink connector)",
+      "config": {
+        "connector.class": "io.confluent.connect.aws.lambda.AwsLambdaSinkConnector",
+        "topics": "agent.actions",
+        "aws.lambda.function.name": "revenueos-send-email",
+        "aws.lambda.invocation.type": "sync",
+        "aws.region": "us-east-1",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "io.confluent.connect.json.JsonSchemaConverter",
+        "tasks.max": "1",
+        "confluent.topic.bootstrap.servers": "<BOOTSTRAP_SERVERS>",
+        "reporter.error.topic.name": "dead.letter.queue",
+        "reporter.error.topic.replication.factor": "3"
+      }
+    }
+  ],
+  "schema_registry": {
+    "url": "https://psrc-xxxxx.us-east-2.aws.confluent.cloud",
+    "compatibility_level": "BACKWARD",
+    "subjects": [
+      "orders.events-value",
+      "payments.events-value",
+      "support.tickets-value",
+      "email.engagement-value",
+      "customer.risk.scores-value",
+      "agent.actions-value",
+      "dead.letter.queue-value"
+    ]
+  },
+  "exactly_once": {
+    "producer": {
+      "enable.idempotence": true,
+      "acks": "all",
+      "retries": 2147483647,
+      "max.in.flight.requests.per.connection": 5
+    },
+    "consumer": {
+      "isolation.level": "read_committed",
+      "enable.auto.commit": false
+    },
+    "description": "Ensures no duplicate emails, no duplicate discount offers, crash-safe processing"
+  }
+}

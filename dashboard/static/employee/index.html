@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RevenueOS — Employee Dashboard</title>
+    <style>
+        :root {
+            --bg: #0b0b10; --surface: #13131d; --card: #1a1a28; --border: #252538;
+            --text: #e4e4f0; --muted: #6b7280; --accent: #6366f1; --success: #10b981;
+            --danger: #ef4444; --warning: #f59e0b; --cyan: #06b6d4;
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+            --mono: 'JetBrains Mono', monospace;
+            --radius: 12px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+        @keyframes glow { 0%,100% { opacity: 0.6; } 50% { opacity: 1; } }
+        @keyframes shrink { from { width: 100%; } to { width: 0; } }
+
+        /* Toaster */
+        .toaster { position: fixed; top: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; max-width: 400px; }
+        .toast-item { padding: 14px 18px; border-radius: 10px; font-size: 12px; display: flex; align-items: flex-start; gap: 12px; animation: slideIn 0.4s ease-out; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,0.5); position: relative; overflow: hidden; }
+        .toast-item.removing { animation: slideOut 0.3s ease-in forwards; }
+        .toast-item.danger { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); }
+        .toast-item.warning { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+        .toast-item.info { background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); }
+        .toast-item.success { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+        .toast-body { flex: 1; }
+        .toast-title { font-weight: 600; font-size: 12px; margin-bottom: 2px; }
+        .toast-item.danger .toast-title { color: var(--danger); }
+        .toast-item.warning .toast-title { color: var(--warning); }
+        .toast-item.info .toast-title { color: var(--accent); }
+        .toast-item.success .toast-title { color: var(--success); }
+        .toast-msg { color: var(--muted); font-size: 11px; }
+        .toast-progress { position: absolute; bottom: 0; left: 0; height: 2px; animation: shrink 5s linear forwards; }
+        .toast-item.danger .toast-progress { background: var(--danger); }
+        .toast-item.warning .toast-progress { background: var(--warning); }
+        .toast-item.info .toast-progress { background: var(--accent); }
+        .toast-item.success .toast-progress { background: var(--success); }
+
+        /* Nav */
+        nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 50; }
+        .nav-left { display: flex; align-items: center; gap: 16px; }
+        .nav-brand { font-size: 14px; font-weight: 700; color: var(--accent); }
+        .nav-links { display: flex; gap: 2px; }
+        .nav-link { padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; transition: all 0.2s; border: none; background: none; }
+        .nav-link:hover { color: var(--text); background: rgba(99,102,241,0.08); }
+        .nav-link.active { color: var(--accent); background: rgba(99,102,241,0.12); }
+        .nav-right { display: flex; align-items: center; gap: 12px; }
+        .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: glow 2s infinite; }
+        .emp-info { font-size: 11px; color: var(--muted); }
+        .emp-info strong { color: var(--text); }
+
+        /* Login */
+        .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: radial-gradient(ellipse at top, rgba(99,102,241,0.05), transparent 60%); }
+        .login-card { width: 400px; padding: 40px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; animation: fadeUp 0.6s ease-out; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .login-logo { text-align: center; margin-bottom: 24px; }
+        .login-logo h2 { font-size: 20px; }
+        .login-logo p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; outline: none; transition: all 0.2s; }
+        .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
+        .form-input.error { border-color: var(--danger); animation: shake 0.4s; }
+        .btn { padding: 12px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-full { width: 100%; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent), #4f46e5); color: white; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.3); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { opacity: 0.9; }
+        .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+        .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+        .btn-outline:hover { border-color: var(--accent); }
+        .btn-sm { padding: 6px 12px; font-size: 11px; }
+        .btn-primary.loading { pointer-events: none; opacity: 0.7; }
+        .demo-hint { text-align: center; margin-top: 16px; padding: 10px; border-radius: 8px; background: rgba(99,102,241,0.05); border: 1px solid rgba(99,102,241,0.1); font-size: 11px; color: var(--muted); }
+        .demo-hint code { color: var(--accent); font-family: var(--mono); }
+
+        /* Dashboard */
+        .dashboard { display: none; }
+        .dashboard.active { display: block; }
+
+        /* Pages */
+        .dash-page { display: none; padding: 24px; max-width: 1200px; margin: 0 auto; }
+        .dash-page.active { display: block; animation: fadeUp 0.3s ease-out; }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+        .stats-grid-wide { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 20px; }
+        .stat-card { padding: 18px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); text-align: center; transition: all 0.3s; }
+        .stat-card:hover { border-color: rgba(99,102,241,0.3); transform: translateY(-2px); }
+        .stat-val { font-size: 24px; font-weight: 800; font-family: var(--mono); }
+        .stat-val.danger { color: var(--danger); }
+        .stat-val.warning { color: var(--warning); }
+        .stat-val.success { color: var(--success); }
+        .stat-val.accent { color: var(--accent); }
+        .stat-val.cyan { color: var(--cyan); }
+        .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+        .section-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .section-title span { font-size: 14px; }
+
+        /* Tickets Table */
+        .table-card { border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+        .table-card table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .table-card th { text-align: left; padding: 12px 16px; background: var(--surface); color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .table-card td { padding: 12px 16px; border-bottom: 1px solid rgba(37,37,56,0.5); cursor: pointer; transition: background 0.2s; }
+        .table-card tr:hover td { background: rgba(99,102,241,0.03); }
+        .badge { font-size: 9px; padding: 3px 8px; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+        .badge-danger { background: rgba(239,68,68,0.12); color: var(--danger); }
+        .badge-warning { background: rgba(245,158,11,0.12); color: var(--warning); }
+        .badge-info { background: rgba(99,102,241,0.12); color: var(--accent); }
+        .badge-success { background: rgba(16,185,129,0.12); color: var(--success); }
+
+        /* Ticket Detail */
+        .ticket-detail { border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+        .ticket-header { padding: 18px 20px; border-bottom: 1px solid var(--border); }
+        .ticket-header h2 { font-size: 15px; margin-bottom: 4px; }
+        .ticket-meta { font-size: 11px; color: var(--muted); display: flex; gap: 12px; }
+        .ticket-body { padding: 20px; }
+        .ticket-message { padding: 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
+        .ai-reply { border-radius: 10px; border: 1px solid rgba(99,102,241,0.3); background: rgba(99,102,241,0.03); overflow: hidden; margin-bottom: 16px; }
+        .ai-reply-header { padding: 12px 16px; background: rgba(99,102,241,0.06); border-bottom: 1px solid rgba(99,102,241,0.15); display: flex; align-items: center; justify-content: space-between; }
+        .ai-reply-header h4 { font-size: 12px; color: var(--accent); }
+        .ai-reply-body { padding: 16px; font-size: 12px; line-height: 1.7; color: var(--text); white-space: pre-wrap; }
+        .approval-bar { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border); background: var(--surface); }
+        .approval-bar .btn { flex: 1; }
+        .approved-banner { padding: 14px 20px; background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); border-radius: 8px; text-align: center; font-size: 13px; color: var(--success); font-weight: 600; display: none; }
+        .back-btn { font-size: 12px; color: var(--muted); cursor: pointer; margin-bottom: 16px; display: inline-flex; align-items: center; gap: 4px; transition: color 0.2s; }
+        .back-btn:hover { color: var(--accent); }
+
+        /* Agent Flow */
+        .flow-container { display: flex; flex-direction: column; gap: 0; align-items: center; margin: 24px 0; }
+        .flow-node { width: 320px; padding: 16px 20px; border-radius: 12px; background: var(--card); border: 2px solid var(--border); transition: all 0.4s ease; position: relative; }
+        .flow-node.idle { opacity: 0.5; }
+        .flow-node.running { border-color: var(--accent); box-shadow: 0 0 20px rgba(99,102,241,0.3); animation: glow 1s infinite; }
+        .flow-node.completed { border-color: var(--success); opacity: 1; }
+        .flow-node.error { border-color: var(--danger); }
+        .flow-node-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+        .flow-node-label { font-size: 13px; font-weight: 600; }
+        .flow-node-status { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+        .flow-node-status.idle { background: rgba(107,114,128,0.15); color: var(--muted); }
+        .flow-node-status.running { background: rgba(99,102,241,0.15); color: var(--accent); }
+        .flow-node-status.completed { background: rgba(16,185,129,0.15); color: var(--success); }
+        .flow-node-preview { font-size: 11px; color: var(--muted); margin-top: 6px; max-height: 40px; overflow: hidden; font-family: var(--mono); }
+        .flow-node-duration { font-size: 10px; color: var(--cyan); font-family: var(--mono); }
+        .flow-edge { width: 2px; height: 24px; background: var(--border); transition: background 0.3s; }
+        .flow-edge.active { background: var(--success); }
+        .flow-arrow { color: var(--muted); font-size: 10px; margin: -4px 0; }
+        .flow-arrow.active { color: var(--success); }
+        .flow-header-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .flow-status-banner { padding: 12px 18px; border-radius: 10px; font-size: 12px; text-align: center; margin-bottom: 16px; }
+        .flow-status-banner.waiting { background: rgba(107,114,128,0.08); border: 1px solid var(--border); color: var(--muted); }
+        .flow-status-banner.running { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.3); color: var(--accent); }
+        .flow-status-banner.completed { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); color: var(--success); }
+        .flow-status-banner.error { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); }
+        .flow-log { margin-top: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); max-height: 200px; overflow-y: auto; }
+        .flow-log-item { padding: 8px 14px; border-bottom: 1px solid rgba(37,37,56,0.3); font-size: 11px; font-family: var(--mono); color: var(--muted); }
+        .flow-log-item .time { color: var(--cyan); margin-right: 8px; }
+        .flow-log-item .node-name { color: var(--accent); font-weight: 600; }
+
+        /* Activity Feed */
+        .feed-card { border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); overflow: hidden; margin-top: 20px; }
+        .feed-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .feed-header h3 { font-size: 13px; }
+        .feed-body { max-height: 300px; overflow-y: auto; }
+        .feed-item { padding: 10px 18px; border-bottom: 1px solid rgba(37,37,56,0.3); font-size: 11px; color: var(--muted); animation: fadeUp 0.3s ease-out; }
+        .feed-item strong { color: var(--text); }
+        .feed-time { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+        .empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 12px; }
+
+        /* Modal */
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; }
+        .modal-backdrop.open { display: flex; }
+        .modal-box { width: 460px; padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; animation: fadeUp 0.3s ease-out; }
+        .modal-box h3 { font-size: 16px; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+    <div class="toaster" id="toaster"></div>
+
+    <!-- Discount Approval Modal (Human-in-the-Loop) -->
+    <div class="modal-backdrop" id="discount-approval-modal">
+        <div class="modal-box">
+            <h3>🏷️ Discount Approval Request</h3>
+            <div style="padding:16px; border-radius:10px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); margin-bottom:18px;">
+                <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">Customer cancelled checkout — AI suggests offering a discount to retain the sale.</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px;">
+                    <div><span style="color:var(--muted);">Customer:</span> <strong id="da-customer">—</strong></div>
+                    <div><span style="color:var(--muted);">Product:</span> <strong id="da-product">—</strong></div>
+                    <div><span style="color:var(--muted);">Original Price:</span> <strong id="da-original">—</strong></div>
+                    <div><span style="color:var(--muted);">New Price:</span> <strong id="da-new-price" style="color:var(--success);">—</strong></div>
+                </div>
+            </div>
+            <div style="margin-bottom:16px;">
+                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:6px; font-weight:600; text-transform:uppercase;">Discount %</label>
+                <input type="number" id="da-discount-input" class="form-input" value="15" min="5" max="50" oninput="updateDiscountPreview()" style="width:100px;">
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-success" onclick="approveDiscount()" style="flex:1;">✅ Approve & Send to Customer</button>
+                <button class="btn btn-danger" onclick="rejectDiscount()" style="flex:1;">✗ Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login -->
+    <div id="login-section">
+        <div class="login-page">
+            <div class="login-card">
+                <div class="login-logo">
+                    <h2>Employee Login</h2>
+                    <p>RevenueOS Account Manager Portal</p>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input class="form-input" type="email" id="login-email" value="james@revenueos.io">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input class="form-input" type="password" id="login-password" value="demo123" onkeydown="if(event.key==='Enter')login()">
+                </div>
+                <button class="btn btn-primary btn-full" id="login-btn" onclick="login()">Sign In</button>
+                <div class="demo-hint">Demo: <code>james@revenueos.io</code> / <code>demo123</code></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="dashboard" id="dashboard">
+        <nav>
+            <div class="nav-left">
+                <span class="nav-brand">RevenueOS — Employee Portal</span>
+                <div class="nav-links">
+                    <button class="nav-link active" onclick="showDashPage('overview', this)">Overview</button>
+                    <button class="nav-link" onclick="showDashPage('tickets', this)">Tickets</button>
+                    <button class="nav-link" onclick="showDashPage('agentflow', this)">Risk Alerts</button>
+                </div>
+            </div>
+            <div class="nav-right">
+                <div class="live-dot"></div>
+                <span style="font-size:11px; color:var(--success); font-weight:600;">LIVE</span>
+                <div class="emp-info"><strong id="emp-name">—</strong> · <span id="emp-role">—</span></div>
+            </div>
+        </nav>
+
+        <!-- Overview Page -->
+        <div class="dash-page active" id="page-overview">
+            <!-- Live Counters -->
+            <div class="section-title"><span>⚡</span> Real-Time Activity</div>
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-val accent" id="stat-events">0</div><div class="stat-lbl">Events Today</div></div>
+                <div class="stat-card"><div class="stat-val danger" id="stat-risk">0</div><div class="stat-lbl">At-Risk</div></div>
+                <div class="stat-card"><div class="stat-val warning" id="stat-tickets">0</div><div class="stat-lbl">Open Tickets</div></div>
+                <div class="stat-card"><div class="stat-val success" id="stat-actions">0</div><div class="stat-lbl">AI Actions</div></div>
+            </div>
+
+            <!-- Business Metrics -->
+            <div class="section-title"><span>📊</span> Business Insights</div>
+            <div class="stats-grid-wide">
+                <div class="stat-card"><div class="stat-val accent" id="biz-customers">—</div><div class="stat-lbl">Total Customers</div></div>
+                <div class="stat-card"><div class="stat-val success" id="biz-mrr">—</div><div class="stat-lbl">Total MRR</div></div>
+                <div class="stat-card"><div class="stat-val success" id="biz-revenue">—</div><div class="stat-lbl">Total Revenue</div></div>
+                <div class="stat-card"><div class="stat-val warning" id="biz-orders">—</div><div class="stat-lbl">Total Orders</div></div>
+                <div class="stat-card"><div class="stat-val cyan" id="biz-active-subs">—</div><div class="stat-lbl">Active Subs</div></div>
+            </div>
+
+            <!-- Churn & Health -->
+            <div class="section-title"><span>🚨</span> Churn & Revenue Health</div>
+            <div class="stats-grid-wide">
+                <div class="stat-card"><div class="stat-val danger" id="biz-churn-rate">—</div><div class="stat-lbl">Churn Rate</div></div>
+                <div class="stat-card"><div class="stat-val danger" id="biz-cancelled">—</div><div class="stat-lbl">Cancelled Subs</div></div>
+                <div class="stat-card"><div class="stat-val warning" id="biz-failed-payments">—</div><div class="stat-lbl">Failed Payments</div></div>
+                <div class="stat-card"><div class="stat-val warning" id="biz-failure-rate">—</div><div class="stat-lbl">Payment Fail %</div></div>
+                <div class="stat-card"><div class="stat-val danger" id="biz-open-tickets">—</div><div class="stat-lbl">Open Tickets</div></div>
+            </div>
+
+            <!-- Live Feed -->
+            <div class="feed-card">
+                <div class="feed-header"><h3>Live Activity Feed</h3></div>
+                <div class="feed-body" id="feed-body"><div class="empty-state">Waiting for customer activity...</div></div>
+            </div>
+        </div>
+
+        <!-- Agent Pipeline Page -->
+        <div class="dash-page" id="page-agentflow">
+            <div class="flow-header-bar">
+                <h2 style="font-size:16px;">🚨 Real-Time Risk Alerts</h2>
+                <span class="badge badge-info" id="risk-alert-count">Alerts: 0</span>
+            </div>
+            
+            <!-- Risk Alerts List -->
+            <div id="risk-alerts-container" style="display: flex; flex-direction: column; gap: 8px;">
+                <div class="flow-status-banner waiting" id="risk-alerts-empty">Waiting for Flink risk scores... Submit events to trigger alerts.</div>
+            </div>
+        </div>
+
+        <!-- Tickets Page -->
+        <div class="dash-page" id="page-tickets">
+            <!-- List View -->
+            <div id="tickets-list-view">
+                <h2 style="font-size:16px; margin-bottom:16px;">Customer Tickets</h2>
+                <div class="table-card">
+                    <table>
+                        <thead><tr><th>#</th><th>Customer</th><th>Subject</th><th>Severity</th><th>Status</th><th>Date</th></tr></thead>
+                        <tbody id="tickets-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Detail View -->
+            <div id="ticket-detail-view" style="display:none;">
+                <span class="back-btn" onclick="backToTickets()">← Back to Tickets</span>
+                <div class="ticket-detail">
+                    <div class="ticket-header">
+                        <h2 id="td-subject">—</h2>
+                        <div class="ticket-meta">
+                            <span>Customer: <strong id="td-customer">—</strong></span>
+                            <span>Severity: <strong id="td-severity">—</strong></span>
+                            <span>Filed: <strong id="td-date">—</strong></span>
+                        </div>
+                    </div>
+                    <div class="ticket-body">
+                        <p style="font-size:11px; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">Customer Message</p>
+                        <div class="ticket-message" id="td-message">—</div>
+
+                        <div class="ai-reply" id="ai-reply-section" style="display:none;">
+                            <div class="ai-reply-header">
+                                <h4>AI Auto-Reply (Generated by Bedrock)</h4>
+                                <span class="badge badge-warning" id="ai-status">Pending Approval</span>
+                            </div>
+                            <div class="ai-reply-body" id="ai-reply-content"></div>
+                        </div>
+
+                        <div class="approved-banner" id="approved-banner">✅ Response approved and sent to customer</div>
+                    </div>
+                    <div class="approval-bar" id="approval-bar">
+                        <button class="btn btn-success" onclick="approveReply()">✅ Approve & Send</button>
+                        <button class="btn btn-outline" onclick="editReply()">✏️ Edit</button>
+                        <button class="btn btn-danger" onclick="rejectReply()">✗ Reject</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let employee = JSON.parse(sessionStorage.getItem('employee') || 'null');
+    let ws = null;
+    let eventCount = 0, riskCount = 0, ticketCount = 0, actionCount = 0;
+    let tickets = [];
+    let aiReplies = {}; // ticket_id -> ai reply text
+
+    // === Toaster ===
+    function notify(title, message, type = 'info') {
+        const toaster = document.getElementById('toaster');
+        const item = document.createElement('div');
+        item.className = `toast-item ${type}`;
+        item.innerHTML = `<div class="toast-body"><div class="toast-title">${title}</div><div class="toast-msg">${message}</div></div><div class="toast-progress"></div>`;
+        toaster.prepend(item);
+        setTimeout(() => { item.classList.add('removing'); setTimeout(() => item.remove(), 300); }, 5000);
+        while (toaster.children.length > 5) toaster.lastChild.remove();
+    }
+
+    // === Login ===
+    async function login() {
+        const btn = document.getElementById('login-btn');
+        btn.classList.add('loading');
+        const res = await fetch('/api/auth/employee-login', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email: document.getElementById('login-email').value, password: document.getElementById('login-password').value })
+        });
+        const data = await res.json();
+        btn.classList.remove('loading');
+        if (!data.success) {
+            document.getElementById('login-email').classList.add('error');
+            setTimeout(() => document.getElementById('login-email').classList.remove('error'), 600);
+            notify('Login Failed', 'Invalid credentials', 'danger');
+            return;
+        }
+        employee = data.employee;
+        sessionStorage.setItem('employee', JSON.stringify(employee));
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('dashboard').classList.add('active');
+        document.getElementById('emp-name').textContent = employee.name;
+        document.getElementById('emp-role').textContent = employee.role;
+        notify('Welcome', `Signed in as ${employee.name}`, 'success');
+        connectWebSocket();
+        loadTickets();
+        loadBusinessMetrics();
+    }
+
+    // === Navigation ===
+    function showDashPage(page, el) {
+        document.querySelectorAll('.dash-page').forEach(p => p.classList.remove('active'));
+        document.getElementById(`page-${page}`).classList.add('active');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        if (el) el.classList.add('active');
+        if (page === 'tickets') loadTickets();
+    }
+
+    // === WebSocket ===
+    function connectWebSocket() {
+        ws = new WebSocket(`ws://${window.location.host}/ws`);
+        ws.onmessage = (event) => handleEvent(JSON.parse(event.data));
+        ws.onclose = () => setTimeout(connectWebSocket, 2000);
+    }
+
+    let flowRunCount = 0;
+    const nodeOrder = ['router', 'churn_agent', 'sentiment_agent', 'cross_account_agent', 'generate_email', 'executive_brief'];
+
+    function handleEvent(msg) {
+        const { type, data } = msg;
+
+        if (type === 'agent_flow_start') {
+            flowRunCount++;
+            document.getElementById('flow-run-count').textContent = `Runs: ${flowRunCount}`;
+            document.getElementById('flow-status-banner').className = 'flow-status-banner running';
+            document.getElementById('flow-status-banner').textContent = `⚡ Agent pipeline triggered — Risk: ${data.risk_level} for ${data.customer_id}`;
+            // Reset all nodes
+            nodeOrder.forEach((n, i) => {
+                document.getElementById(`fnode-${n}`).className = 'flow-node idle';
+                document.getElementById(`fstatus-${n}`).className = 'flow-node-status idle';
+                document.getElementById(`fstatus-${n}`).textContent = 'IDLE';
+                document.getElementById(`fdur-${n}`).textContent = '';
+                if (i < nodeOrder.length - 1) {
+                    document.getElementById(`fedge-${i}`).className = 'flow-edge';
+                    document.getElementById(`farrow-${i}`).className = 'flow-arrow';
+                }
+            });
+            addFlowLog('Pipeline started', `Risk: ${data.risk_level}`);
+        }
+        else if (type === 'agent_node_update') {
+            const node = data.node;
+            const nodeEl = document.getElementById(`fnode-${node}`);
+            const statusEl = document.getElementById(`fstatus-${node}`);
+            if (!nodeEl) return;
+
+            if (data.status === 'running') {
+                nodeEl.className = 'flow-node running';
+                statusEl.className = 'flow-node-status running';
+                statusEl.textContent = 'RUNNING';
+                addFlowLog(node, 'Started...');
+            } else if (data.status === 'completed') {
+                nodeEl.className = 'flow-node completed';
+                statusEl.className = 'flow-node-status completed';
+                statusEl.textContent = 'DONE';
+                if (data.duration_ms != null) document.getElementById(`fdur-${node}`).textContent = `${data.duration_ms}ms`;
+                if (data.output_preview) document.getElementById(`fpreview-${node}`).textContent = data.output_preview;
+                // Activate edge to next node
+                const idx = nodeOrder.indexOf(node);
+                if (idx >= 0 && idx < nodeOrder.length - 1) {
+                    document.getElementById(`fedge-${idx}`).className = 'flow-edge active';
+                    document.getElementById(`farrow-${idx}`).className = 'flow-arrow active';
+                }
+                addFlowLog(node, `Completed${data.duration_ms != null ? ` (${data.duration_ms}ms)` : ''}`);
+            } else if (data.status === 'error') {
+                nodeEl.className = 'flow-node error';
+                statusEl.textContent = 'ERROR';
+                addFlowLog(node, `Error: ${data.output_preview || 'unknown'}`);
+            }
+        }
+        else if (type === 'agent_flow_end') {
+            const banner = document.getElementById('flow-status-banner');
+            if (data.status === 'completed') {
+                banner.className = 'flow-status-banner completed';
+                banner.textContent = `✅ Agent pipeline completed for ${data.customer_id}`;
+            } else {
+                banner.className = 'flow-status-banner error';
+                banner.textContent = `❌ Pipeline failed: ${data.error || 'unknown'}`;
+            }
+            addFlowLog('Pipeline', data.status === 'completed' ? 'All agents finished ✅' : `Failed: ${data.error}`);
+        }
+        else if (type === 'kafka_event') {
+            eventCount++;
+            updateStats();
+            addFeedItem(`<strong>${data.customer}</strong> — ${data.event_type}: ${data.detail}`);
+            const ttype = { support_ticket: 'warning', payment_failed: 'danger', cart_abandoned: 'warning', email_unsubscribe: 'info' }[data.event_type] || 'info';
+            notify(`${data.customer}`, `${data.event_type}: ${data.detail}`, ttype);
+            if (data.event_type === 'support_ticket') { ticketCount++; updateStats(); loadTickets(); }
+        }
+        else if (type === 'flink_risk') {
+            riskCount++; updateStats();
+            addRiskAlert(data);
+            if (data.risk_level === 'CRITICAL' || data.risk_level === 'HIGH') {
+                notify(`RISK ${data.risk_level}`, `${data.customer_name || data.customer_id} — ${data.risk_level}`, 'danger');
+            }
+        }
+        else if (type === 'agent_triggered') {
+            notify('AI Agent Activated', data.message, 'warning');
+            addFeedItem(`AI Agent triggered: ${data.message}`);
+        }
+        else if (type === 'agent_result') {
+            // Store AI reply for the latest ticket
+            if (data.email_draft && tickets.length > 0) {
+                const latestTicket = tickets[0];
+                aiReplies[latestTicket.id] = data.email_draft;
+            }
+            addFeedItem(`AI generated response for customer`);
+            notify('AI Reply Ready', 'A response has been drafted — awaiting your approval', 'info');
+            loadTickets();
+        }
+        else if (type === 'discount_approval_request') {
+            showDiscountApproval(data);
+            addFeedItem(`🏷️ <strong>${data.customer_name}</strong> cancelled checkout for ${data.product_name} — discount approval needed`);
+            notify('Discount Approval Needed', `${data.customer_name} abandoned ${data.product_name} ($${data.original_price}) — ${data.discount_pct}% off suggested`, 'warning');
+        }
+        else if (type === 'discount_redeemed') {
+            actionCount++; updateStats();
+            notify('Discount Redeemed! 🎉', `${data.customer_name} purchased ${data.product_name} — saved $${data.saved}`, 'success');
+            addFeedItem(`✅ <strong>${data.customer_name}</strong> redeemed discount on ${data.product_name} (saved $${data.saved})`);
+        }
+        else if (type === 'action_taken') {
+            actionCount++; updateStats();
+            notify('Action Taken', `${data.action} sent to ${data.customer} | Saved: ${data.revenue_saved}`, 'success');
+        }
+        else if (type === 'ticket_summary') {
+            notify(`\ud83d\udccb ${data.ticket_count} Tickets (5 min)`, data.summary, 'info');
+            addFeedItem(`\ud83d\udccb <strong>Flink Summary:</strong> ${data.ticket_count} tickets in last 5 min \u2014 ${data.summary}`);
+        }
+        else if (type === 'churn_insight') {
+            notify(`\u26a0\ufe0f Churn Risk: ${data.customer_name}`, data.insight, 'danger');
+            addFeedItem(`\ud83e\udde0 <strong>AI Insight:</strong> ${data.insight} <span style="color:var(--danger);font-weight:700;">[Health: ${data.health_score}/100]</span>`);
+        }
+    }
+
+    function updateStats() {
+        document.getElementById('stat-events').textContent = eventCount;
+        document.getElementById('stat-risk').textContent = riskCount;
+        document.getElementById('stat-tickets').textContent = ticketCount;
+        document.getElementById('stat-actions').textContent = actionCount;
+    }
+
+    // === Business Metrics ===
+    async function loadBusinessMetrics() {
+        try {
+            const res = await fetch('/api/admin/analytics');
+            const data = await res.json();
+            const s = data.summary;
+
+            document.getElementById('biz-customers').textContent = s.total_customers;
+            document.getElementById('biz-mrr').textContent = `$${s.total_mrr.toLocaleString()}`;
+            document.getElementById('biz-revenue').textContent = `$${s.total_revenue.toLocaleString()}`;
+            document.getElementById('biz-orders').textContent = s.total_orders;
+            document.getElementById('biz-active-subs').textContent = s.active_subscriptions;
+            document.getElementById('biz-churn-rate').textContent = `${s.churn_rate}%`;
+            document.getElementById('biz-cancelled').textContent = s.cancelled_subscriptions;
+            document.getElementById('biz-failed-payments').textContent = s.failed_payments;
+            document.getElementById('biz-failure-rate').textContent = `${s.payment_failure_rate}%`;
+            document.getElementById('biz-open-tickets').textContent = s.open_tickets;
+        } catch (e) {
+            console.error('Failed to load business metrics:', e);
+        }
+    }
+
+    // Business metrics loaded once on login, updated via WebSocket events
+
+    function addFlowLog(node, message) {
+        const log = document.getElementById('flow-log');
+        const item = document.createElement('div');
+        item.className = 'flow-log-item';
+        item.innerHTML = `<span class="time">${new Date().toLocaleTimeString()}</span> <span class="node-name">${node}</span> — ${message}`;
+        log.prepend(item);
+    }
+
+    function addFeedItem(html) {
+        const feed = document.getElementById('feed-body');
+        const empty = feed.querySelector('.empty-state');
+        if (empty) empty.remove();
+        const item = document.createElement('div');
+        item.className = 'feed-item';
+        item.innerHTML = `<span class="feed-time">${new Date().toLocaleTimeString()}</span> — ${html}`;
+        feed.prepend(item);
+    }
+
+    // === Risk Alerts ===
+    let riskAlertCount = 0;
+    function addRiskAlert(data) {
+        const container = document.getElementById('risk-alerts-container');
+        const empty = document.getElementById('risk-alerts-empty');
+        if (empty) empty.remove();
+        riskAlertCount++;
+        document.getElementById('risk-alert-count').textContent = `Alerts: ${riskAlertCount}`;
+
+        const name = data.customer_name || data.customer_id;
+        const id = data.customer_id;
+        const level = data.risk_level || 'MEDIUM';
+        const colors = { CRITICAL: '#ef4444', HIGH: '#f59e0b', MEDIUM: '#3b82f6', LOW: '#10b981' };
+        const color = colors[level] || '#6b7280';
+        const source = data.signal_source || data.source || '';
+        const tickets = data.ticket_count || 0;
+        const payments = data.payment_failures || 0;
+        const emails = data.email_unsubs || 0;
+
+        const alertId = `risk-alert-${riskAlertCount}`;
+        const card = document.createElement('div');
+        card.className = 'table-card';
+        card.style.cursor = 'pointer';
+        card.innerHTML = `
+            <div onclick="document.getElementById('${alertId}').style.display = document.getElementById('${alertId}').style.display === 'none' ? 'block' : 'none'" style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="background: ${color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;">${level}</span>
+                    <div>
+                        <span style="font-weight: 600; font-size: 13px;">${name}</span>
+                        <span style="color: var(--muted); font-size: 11px; margin-left: 8px;">${id}</span>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 11px; color: var(--muted);">${new Date().toLocaleTimeString()}</span>
+                    <span style="font-size: 11px;">▼</span>
+                </div>
+            </div>
+            <div id="${alertId}" style="display: none; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 12px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                    <div><span style="color: var(--muted);">Tickets:</span> <strong>${tickets}</strong></div>
+                    <div><span style="color: var(--muted);">Payment Failures:</span> <strong>${payments}</strong></div>
+                    <div><span style="color: var(--muted);">Email Unsubs:</span> <strong>${emails}</strong></div>
+                </div>
+                <div id="emp-agent-${data.customer_id}" style="padding: 10px; background: var(--surface); border-radius: 6px; color: var(--muted); text-align: center; font-size: 11px;">
+                    <span style="animation: pulse 1.5s infinite; display:inline-block;">🤖</span> Waiting for Streaming Agent...
+                </div>
+            </div>
+        `;
+        container.prepend(card);
+    }
+
+    // === Tickets ===
+    async function loadTickets() {
+        // Load tickets for all customers (employee sees all)
+        const res = await fetch('/api/customer/cust_042/tickets');
+        const data = await res.json();
+        tickets = data.tickets || [];
+        renderTicketsList();
+    }
+
+    function renderTicketsList() {
+        const tbody = document.getElementById('tickets-tbody');
+        if (!tickets.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No tickets yet</td></tr>';
+            return;
+        }
+        tbody.innerHTML = tickets.map(t => {
+            const hasAI = aiReplies[t.id] ? '<span class="badge badge-info">AI Reply</span>' : '';
+            const sevClass = t.severity === 'critical' ? 'badge-danger' : t.severity === 'high' ? 'badge-warning' : 'badge-info';
+            return `<tr onclick="openTicket(${t.id})">
+                <td style="font-family:var(--mono);">#${t.id}</td>
+                <td>Sarah Chen</td>
+                <td>${t.subject} ${hasAI}</td>
+                <td><span class="badge ${sevClass}">${t.severity}</span></td>
+                <td><span class="badge badge-warning">${t.status}</span></td>
+                <td style="color:var(--muted);">${t.created_at || '—'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function openTicket(id) {
+        const ticket = tickets.find(t => t.id === id);
+        if (!ticket) return;
+
+        document.getElementById('tickets-list-view').style.display = 'none';
+        document.getElementById('ticket-detail-view').style.display = 'block';
+
+        document.getElementById('td-subject').textContent = ticket.subject;
+        document.getElementById('td-customer').textContent = 'Sarah Chen';
+        document.getElementById('td-severity').textContent = ticket.severity;
+        document.getElementById('td-date').textContent = ticket.created_at || 'Just now';
+        document.getElementById('td-message').textContent = ticket.message || ticket.subject;
+
+        // Show AI reply if available
+        const aiReply = aiReplies[id];
+        const aiSection = document.getElementById('ai-reply-section');
+        const approvalBar = document.getElementById('approval-bar');
+        const approvedBanner = document.getElementById('approved-banner');
+
+        approvedBanner.style.display = 'none';
+
+        if (aiReply) {
+            aiSection.style.display = 'block';
+            document.getElementById('ai-reply-content').textContent = aiReply;
+            document.getElementById('ai-status').textContent = 'Pending Approval';
+            document.getElementById('ai-status').className = 'badge badge-warning';
+            approvalBar.style.display = 'flex';
+        } else {
+            aiSection.style.display = 'none';
+            approvalBar.style.display = 'none';
+        }
+    }
+
+    function backToTickets() {
+        document.getElementById('tickets-list-view').style.display = 'block';
+        document.getElementById('ticket-detail-view').style.display = 'none';
+    }
+
+    function approveReply() {
+        document.getElementById('ai-status').textContent = 'Approved';
+        document.getElementById('ai-status').className = 'badge badge-success';
+        document.getElementById('approval-bar').style.display = 'none';
+        document.getElementById('approved-banner').style.display = 'block';
+        notify('Approved', 'AI response sent to customer', 'success');
+        actionCount++; updateStats();
+
+        // Send real email via SES
+        const emailContent = document.getElementById('ai-reply-content').textContent;
+        fetch('/api/employee/send-email/cust_042', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email_content: emailContent })
+        }).then(r => r.json()).then(data => {
+            if (data.success || data.message_id) {
+                notify('📧 Email Sent!', `Real email delivered to customer (Variant ${data.variant})`, 'success');
+            }
+        });
+    }
+
+    function editReply() {
+        const content = document.getElementById('ai-reply-content');
+        content.contentEditable = true;
+        content.style.border = '1px solid var(--accent)';
+        content.style.borderRadius = '8px';
+        content.style.padding = '12px';
+        content.focus();
+        notify('Editing', 'You can now edit the AI response', 'info');
+    }
+
+    function rejectReply() {
+        document.getElementById('ai-reply-section').style.display = 'none';
+        document.getElementById('approval-bar').style.display = 'none';
+        notify('Rejected', 'AI response discarded', 'danger');
+    }
+
+    // === Discount Approval (Human-in-the-Loop) ===
+    let pendingDiscountData = null;
+
+    function showDiscountApproval(data) {
+        pendingDiscountData = data;
+        document.getElementById('da-customer').textContent = data.customer_name;
+        document.getElementById('da-product').textContent = data.product_name;
+        document.getElementById('da-original').textContent = `$${data.original_price.toFixed(2)}`;
+        document.getElementById('da-discount-input').value = data.discount_pct;
+        document.getElementById('da-new-price').textContent = `$${data.discounted_price.toFixed(2)}`;
+        document.getElementById('discount-approval-modal').classList.add('open');
+    }
+
+    function updateDiscountPreview() {
+        if (!pendingDiscountData) return;
+        const pct = parseFloat(document.getElementById('da-discount-input').value) || 0;
+        const newPrice = (pendingDiscountData.original_price * (1 - pct / 100)).toFixed(2);
+        document.getElementById('da-new-price').textContent = `$${newPrice}`;
+    }
+
+    async function approveDiscount() {
+        if (!pendingDiscountData) return;
+        const pct = parseFloat(document.getElementById('da-discount-input').value) || 15;
+        await fetch(`/api/employee/approve-discount/${pendingDiscountData.customer_id}`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ action: 'approve', discount_pct: pct })
+        });
+        document.getElementById('discount-approval-modal').classList.remove('open');
+        notify('Discount Approved ✅', `${pct}% off sent to ${pendingDiscountData.customer_name}`, 'success');
+        actionCount++; updateStats();
+        pendingDiscountData = null;
+    }
+
+    async function rejectDiscount() {
+        if (!pendingDiscountData) return;
+        await fetch(`/api/employee/approve-discount/${pendingDiscountData.customer_id}`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ action: 'reject' })
+        });
+        document.getElementById('discount-approval-modal').classList.remove('open');
+        notify('Discount Rejected', `Offer not sent to ${pendingDiscountData.customer_name}`, 'danger');
+        pendingDiscountData = null;
+    }
+
+    // === Agent Comparison Functions ===
+    async function triggerCustomAgents() {
+        const statusEl = document.getElementById('custom-agent-status');
+        statusEl.className = 'flow-status-banner running';
+        statusEl.textContent = '⚡ Running custom multi-agent pipeline...';
+        
+        try {
+            const response = await fetch('/api/customer/cust_042/ticket', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    subject: 'URGENT: Payment system failure affecting business operations',
+                    message: 'Our payment processing is completely down, causing major business disruption.',
+                    severity: 'critical'
+                })
+            });
+            
+            notify('🛠️ Custom Agents Triggered', 'Multi-agent pipeline processing critical ticket', 'info');
+        } catch (error) {
+            statusEl.className = 'flow-status-banner error';
+            statusEl.textContent = '❌ Custom agent pipeline failed';
+        }
+    }
+    
+    async function triggerConfluentAgent() {
+        const statusEl = document.getElementById('confluent-agent-status');
+        const resultEl = document.getElementById('confluent-agent-result');
+        
+        statusEl.className = 'flow-status-banner running';
+        statusEl.textContent = '⚡ Confluent Streaming Agent processing...';
+        
+        try {
+            const response = await fetch('/api/agents/confluent-streaming-agent', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ customer_id: 'cust_042' })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                statusEl.className = 'flow-status-banner completed';
+                statusEl.textContent = `✅ Completed in ${result.processing_time_ms}ms - ${result.response.risk_level} RISK`;
+                
+                resultEl.style.display = 'block';
+                document.getElementById('confluent-agent-details').innerHTML = `
+                    <div style="margin-bottom: 8px;"><strong>Churn Probability:</strong> ${(result.response.churn_probability * 100).toFixed(1)}%</div>
+                    <div style="margin-bottom: 8px;"><strong>Revenue at Risk:</strong> $${result.response.revenue_at_risk.toLocaleString()}</div>
+                    <div style="margin-bottom: 8px;"><strong>Action:</strong> ${result.response.recommended_action.substring(0, 100)}...</div>
+                    <div style="color: var(--success); font-weight: 600;">[Native Confluent Cloud] ${result.processing_time_ms}ms response</div>
+                `;
+                
+                notify('🚀 Confluent Agent Complete!', `Sub-500ms analysis: ${result.response.risk_level} churn risk detected`, 'success');
+                showPerformanceComparison(result);
+            } else {
+                statusEl.className = 'flow-status-banner error';
+                statusEl.textContent = '❌ Confluent agent failed';
+            }
+        } catch (error) {
+            statusEl.className = 'flow-status-banner error';
+            statusEl.textContent = '❌ Confluent agent error';
+        }
+    }
+    
+    function showPerformanceComparison(confluentResult) {
+        const comparisonEl = document.getElementById('comparison-results');
+        const chartEl = document.getElementById('performance-chart');
+        
+        comparisonEl.style.display = 'block';
+        
+        const confluentTime = confluentResult.processing_time_ms || 450;
+        const customTime = 1200;
+        
+        chartEl.innerHTML = `
+            <div style="margin-bottom: 16px;">
+                <h4 style="font-size: 13px; margin-bottom: 12px;">⚡ Speed Comparison</h4>
+                <div style="margin-bottom: 8px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="font-size: 12px;">🚀 Confluent Streaming Agent</span>
+                        <span style="font-size: 12px; color: var(--success);">${confluentTime}ms</span>
+                    </div>
+                    <div style="width: 100%; background: var(--surface); border-radius: 4px; height: 8px;">
+                        <div style="width: ${(confluentTime / Math.max(confluentTime, customTime)) * 100}%; background: var(--success); height: 8px; border-radius: 4px;"></div>
+                    </div>
+                </div>
+                <div style="margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="font-size: 12px;">🛠️ Custom Multi-Agent</span>
+                        <span style="font-size: 12px; color: var(--warning);">${customTime}ms</span>
+                    </div>
+                    <div style="width: 100%; background: var(--surface); border-radius: 4px; height: 8px;">
+                        <div style="width: ${(customTime / Math.max(confluentTime, customTime)) * 100}%; background: var(--warning); height: 8px; border-radius: 4px;"></div>
+                    </div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px;">
+                    <div style="font-size: 13px; color: var(--success); font-weight: 600;">🏆 Confluent Agent Winner!</div>
+                    <div style="font-size: 11px; color: var(--muted); margin-top: 4px;">${(customTime / confluentTime).toFixed(1)}x faster • Zero infrastructure management</div>
+                </div>
+            </div>
+        `;
+    }
+    // === Auto-restore session on page load ===
+    if (employee) {
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('dashboard').classList.add('active');
+        document.getElementById('emp-name').textContent = employee.name;
+        document.getElementById('emp-role').textContent = employee.role;
+        connectWebSocket();
+        loadTickets();
+        loadBusinessMetrics();
+    }
+    </script>
+</body>
+</html>

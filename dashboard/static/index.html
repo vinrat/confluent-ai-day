@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RevenueOS — AI Command Center</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">🚀</div>
+            <div>
+                <h1>RevenueOS</h1>
+                <p class="subtitle">Real-Time AI Revenue Protection</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <button class="btn-replay" onclick="fetch('/api/flink/trigger-summary',{method:'POST'}).then(r=>r.json()).then(d=>{if(d.success)showTicketSummaryToast(d)})" title="Force Flink ticket summary">📋 Summary</button>
+            <div class="status-indicator" id="ws-status">
+                <span class="pulse"></span>
+                <span>LIVE</span>
+            </div>
+            <a href="/portal" target="_blank" class="open-customer-btn">Open Portals ↗</a>
+        </div>
+    </header>
+
+    <!-- Top Metrics Bar -->
+    <section class="metrics-bar">
+        <div class="metric-card">
+            <div class="metric-icon danger-icon">⚠️</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-revenue-at-risk">$0</span>
+                <span class="metric-label">Revenue at Risk</span>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon warning-icon">👥</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-customers-flagged">0</span>
+                <span class="metric-label">Customers Flagged</span>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon success-icon">💰</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-revenue-saved">$0</span>
+                <span class="metric-label">Revenue Saved</span>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon accent-icon">🤖</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-actions-taken">0</span>
+                <span class="metric-label">Actions Taken</span>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon cyan-icon">📧</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-emails-sent">0</span>
+                <span class="metric-label">Emails Sent</span>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon purple-icon">⚡</div>
+            <div class="metric-info">
+                <span class="metric-value" id="metric-events-processed">0</span>
+                <span class="metric-label">Events Processed</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pipeline Flow - Stream Lineage Style -->
+    <section class="lineage-section">
+        <div class="lineage-header">
+            <h2>Stream Lineage</h2>
+            <div class="lineage-legend">
+                <span class="legend-item"><span class="legend-dot producer"></span>Producer</span>
+                <span class="legend-item"><span class="legend-dot topic"></span>Topic</span>
+                <span class="legend-item"><span class="legend-dot processor"></span>Processor</span>
+                <span class="legend-item"><span class="legend-dot consumer"></span>Consumer</span>
+            </div>
+        </div>
+        <div class="lineage-canvas-wrapper">
+            <canvas id="lineage-canvas"></canvas>
+            <div class="lineage-nodes">
+                <!-- Producers -->
+                <div class="lineage-col producers-col">
+                    <div class="lineage-node producer" id="ln-datagen">
+                        <div class="ln-icon">🔌</div>
+                        <div class="ln-name">Datagen Connector</div>
+                        <div class="ln-detail">Source</div>
+                    </div>
+                    <div class="lineage-node producer" id="ln-app-producer">
+                        <div class="ln-icon">🖥️</div>
+                        <div class="ln-name">revenueos-client</div>
+                        <div class="ln-detail">Application</div>
+                    </div>
+                </div>
+                <!-- Source Topics -->
+                <div class="lineage-col topics-col">
+                    <div class="lineage-node topic" id="ln-support">
+                        <div class="ln-icon">📋</div>
+                        <div class="ln-name">support.tickets</div>
+                        <div class="ln-count" id="ln-count-support">0</div>
+                    </div>
+                    <div class="lineage-node topic" id="ln-payments">
+                        <div class="ln-icon">💳</div>
+                        <div class="ln-name">payments.events</div>
+                        <div class="ln-count" id="ln-count-payments">0</div>
+                    </div>
+                    <div class="lineage-node topic" id="ln-orders">
+                        <div class="ln-icon">📦</div>
+                        <div class="ln-name">orders.events</div>
+                        <div class="ln-count" id="ln-count-orders">0</div>
+                    </div>
+                    <div class="lineage-node topic" id="ln-email">
+                        <div class="ln-icon">📧</div>
+                        <div class="ln-name">email.engagement</div>
+                        <div class="ln-count" id="ln-count-email">0</div>
+                    </div>
+                </div>
+                <!-- Flink Processor -->
+                <div class="lineage-col processor-col">
+                    <div class="lineage-node processor" id="ln-flink" onclick="openFlinkModal()" style="cursor:pointer;">
+                        <div class="ln-icon">⚡</div>
+                        <div class="ln-name">Flink SQL</div>
+                        <div class="ln-detail">Risk Scoring ℹ️</div>
+                        <div class="ln-status running">● Running</div>
+                    </div>
+                </div>
+                <!-- Sink Topics -->
+                <div class="lineage-col sink-topics-col">
+                    <div class="lineage-node topic sink" id="ln-risk">
+                        <div class="ln-icon">🎯</div>
+                        <div class="ln-name">customer.risk.scores</div>
+                        <div class="ln-count" id="ln-count-risk">0</div>
+                    </div>
+                    <div class="lineage-node topic sink" id="ln-actions">
+                        <div class="ln-icon">🤖</div>
+                        <div class="ln-name">agent.actions</div>
+                        <div class="ln-count" id="ln-count-actions">0</div>
+                    </div>
+                </div>
+                <!-- Consumers -->
+                <div class="lineage-col consumers-col">
+                    <div class="lineage-node consumer" id="ln-risk-consumer">
+                        <div class="ln-icon">🧠</div>
+                        <div class="ln-name">risk-consumer</div>
+                        <div class="ln-detail">AI Agent Pipeline</div>
+                    </div>
+                    <div class="lineage-node consumer" id="ln-notifier">
+                        <div class="ln-icon">👤</div>
+                        <div class="ln-name">employee-notifier</div>
+                        <div class="ln-detail">Human-in-the-Loop</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Real-Time Risk Alerts -->
+    <section class="agent-flow-mini" id="agent-flow-mini">
+        <div class="afm-header">
+            <h2>🚨 Risk Alerts</h2>
+            <span class="afm-status" id="main-risk-alert-count">0 alerts</span>
+        </div>
+        <div id="main-risk-alerts" style="max-height: 400px; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px;">
+            <div id="main-risk-empty" style="text-align: center; color: #4a5568; font-size: 12px; padding: 20px;">Waiting for Flink risk scores...</div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Left: Customer Risk Panel -->
+        <aside class="stream-panel">
+            <div class="panel-header">
+                <h2>👥 Customer Risk Monitor</h2>
+                <span class="event-counter" id="event-counter">0 events</span>
+            </div>
+            <!-- Customer Cards -->
+            <div class="customer-list" id="customer-list">
+                <div class="empty-state">Waiting for events from Customer Simulator...</div>
+            </div>
+        </aside>
+
+        <!-- Right: Processing Cards -->
+        <section class="processing-panel">
+            <!-- Kafka Metrics Card -->
+            <div class="collapsible-card" id="kafka-metrics-card">
+                <div class="card-header" onclick="toggleCard('kafka-metrics-card')">
+                    <div class="card-header-left">
+                        <h3>📡 Confluent Kafka — Live Metrics</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge live-badge">Streaming</span>
+                        <button class="btn-replay" onclick="event.stopPropagation(); replayEvents()">🔄 Replay</button>
+                        <span class="collapse-icon" id="kafka-metrics-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="kafka-metrics-card-body">
+                    <div class="kafka-metrics">
+                        <div class="kafka-stats-row">
+                            <div class="kafka-stat"><span class="kafka-stat-val" id="km-produced">0</span><span class="kafka-stat-lbl">Produced</span></div>
+                            <div class="kafka-stat"><span class="kafka-stat-val" id="km-consumed">0</span><span class="kafka-stat-lbl">Consumed</span></div>
+                            <div class="kafka-stat"><span class="kafka-stat-val" id="km-topics">6</span><span class="kafka-stat-lbl">Topics</span></div>
+                            <div class="kafka-stat"><span class="kafka-stat-val" id="km-groups">3</span><span class="kafka-stat-lbl">Consumer Groups</span></div>
+                        </div>
+                        <div class="kafka-topics-grid" id="kafka-topics-grid">
+                            <div class="kafka-topic-item"><span class="topic-name">orders.events</span><span class="topic-count" id="tc-orders">0</span></div>
+                            <div class="kafka-topic-item"><span class="topic-name">payments.events</span><span class="topic-count" id="tc-payments">0</span></div>
+                            <div class="kafka-topic-item"><span class="topic-name">support.tickets</span><span class="topic-count" id="tc-support">0</span></div>
+                            <div class="kafka-topic-item"><span class="topic-name">email.engagement</span><span class="topic-count" id="tc-email">0</span></div>
+                            <div class="kafka-topic-item highlight"><span class="topic-name">customer.risk.scores</span><span class="topic-count" id="tc-risk">0</span></div>
+                            <div class="kafka-topic-item highlight"><span class="topic-name">agent.actions</span><span class="topic-count" id="tc-actions">0</span></div>
+                        </div>
+                        <div class="kafka-consumers" id="kafka-consumers">
+                            <div class="consumer-group"><span class="cg-name">revenueos-risk-consumer</span><span class="cg-status active">● active</span></div>
+                            <div class="consumer-group"><span class="cg-name">revenueos-agent-consumer</span><span class="cg-status active">● active</span></div>
+                            <div class="consumer-group"><span class="cg-name">revenueos-employee-notifier</span><span class="cg-status active">● active</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Event Stream -->
+            <div class="collapsible-card" id="stream-card">
+                <div class="card-header" onclick="toggleCard('stream-card')">
+                    <div class="card-header-left">
+                        <h3>📡 Live Event Stream</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge live-badge">Real-time</span>
+                        <span class="collapse-icon" id="stream-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="stream-card-body">
+                    <div class="event-stream" id="event-stream"></div>
+                </div>
+            </div>
+
+            <!-- Risk Level Card -->
+            <div class="collapsible-card" id="risk-card" style="display:none;">
+                <div class="card-header" onclick="toggleCard('risk-card')">
+                    <div class="card-header-left">
+                        <h3>⚡ Flink SQL — Risk Analysis</h3>
+                        <span class="risk-badge" id="risk-badge-header">—</span>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge risk-badge-sm">Stream Processing</span>
+                        <span class="collapse-icon" id="risk-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="risk-card-body">
+                    <div class="risk-details">
+                        <div class="risk-stat">
+                            <span class="risk-stat-value" id="stat-tickets">0</span>
+                            <span class="risk-stat-label">Support Tickets</span>
+                        </div>
+                        <div class="risk-stat">
+                            <span class="risk-stat-value" id="stat-payments">0</span>
+                            <span class="risk-stat-label">Payment Failures</span>
+                        </div>
+                        <div class="risk-stat">
+                            <span class="risk-stat-value" id="stat-revenue">$0</span>
+                            <span class="risk-stat-label">Revenue at Risk</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Agent Activity Card -->
+            <div class="collapsible-card" id="agent-card" style="display:none;">
+                <div class="card-header" onclick="toggleCard('agent-card')">
+                    <div class="card-header-left">
+                        <h3>🤖 Agent Activity</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge live-badge">Live</span>
+                        <span class="collapse-icon" id="agent-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="agent-card-body">
+                    <div class="agent-log" id="agent-log"></div>
+                </div>
+            </div>
+
+            <!-- Action Taken Card -->
+            <div class="collapsible-card" id="action-card" style="display:none;">
+                <div class="card-header" onclick="toggleCard('action-card')">
+                    <div class="card-header-left">
+                        <h3>📧 Autonomous Action Taken</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge success-badge">Executed</span>
+                        <span class="collapse-icon" id="action-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="action-card-body">
+                    <div class="action-detail" id="action-detail"></div>
+                </div>
+            </div>
+
+            <!-- Email Preview Card -->
+            <div class="collapsible-card" id="email-card" style="display:none;">
+                <div class="card-header" onclick="toggleCard('email-card')">
+                    <div class="card-header-left">
+                        <h3>✉️ AI-Generated Retention Email</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge success-badge">Draft Ready</span>
+                        <span class="collapse-icon" id="email-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="email-card-body">
+                    <div class="email-body" id="email-body"></div>
+                </div>
+            </div>
+
+            <!-- Executive Brief Card -->
+            <div class="collapsible-card" id="brief-card" style="display:none;">
+                <div class="card-header" onclick="toggleCard('brief-card')">
+                    <div class="card-header-left">
+                        <h3>📊 Executive Brief</h3>
+                    </div>
+                    <div class="card-header-right">
+                        <span class="card-badge live-badge">Summary</span>
+                        <span class="collapse-icon" id="brief-card-icon">▼</span>
+                    </div>
+                </div>
+                <div class="card-body" id="brief-card-body">
+                    <div class="brief-metrics">
+                        <div class="brief-metric">
+                            <span class="brief-metric-value" id="brief-revenue">$0</span>
+                            <span class="brief-metric-label">Revenue at Risk</span>
+                        </div>
+                        <div class="brief-metric">
+                            <span class="brief-metric-value" id="brief-customers">0</span>
+                            <span class="brief-metric-label">Customers Flagged</span>
+                        </div>
+                        <div class="brief-metric">
+                            <span class="brief-metric-value" id="brief-actions">0</span>
+                            <span class="brief-metric-label">Actions Taken</span>
+                        </div>
+                    </div>
+                    <div class="brief-content" id="brief-content"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Customer Processing Modal -->
+    <div class="modal-overlay" id="customer-modal" style="display:none;" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-customer-info">
+                    <h2 id="modal-customer-name">—</h2>
+                    <span class="modal-customer-meta" id="modal-customer-meta">—</span>
+                </div>
+                <div class="modal-risk-badge" id="modal-risk-badge">—</div>
+                <button class="modal-close" onclick="document.getElementById('customer-modal').style.display='none'">✕</button>
+            </div>
+            <div class="modal-body">
+                <!-- Customer Stats -->
+                <div class="modal-stats" id="modal-stats">
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="modal-mrr">$0</span>
+                        <span class="modal-stat-label">MRR</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="modal-ltv">$0</span>
+                        <span class="modal-stat-label">LTV</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="modal-tickets">0</span>
+                        <span class="modal-stat-label">Tickets</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="modal-stat-value" id="modal-payments">0</span>
+                        <span class="modal-stat-label">Failed Payments</span>
+                    </div>
+                </div>
+
+                <!-- Processing Pipeline Steps -->
+                <div class="modal-pipeline">
+                    <h3>🔄 Processing Pipeline</h3>
+                    <div class="pipeline-steps" id="modal-pipeline-steps">
+                        <!-- Steps will be populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Event History -->
+                <div class="modal-events">
+                    <h3>📋 Event History</h3>
+                    <div class="modal-event-list" id="modal-event-list"></div>
+                </div>
+
+                <!-- Agent Output -->
+                <div class="modal-agent-output" id="modal-agent-section" style="display:none;">
+                    <h3>🤖 Agent Output</h3>
+                    <div class="modal-agent-content" id="modal-agent-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flink SQL Query Modal -->
+    <div class="modal-overlay" id="flink-modal" style="display:none;" onclick="closeFlinkModal(event)">
+        <div class="modal-content flink-modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-customer-info">
+                    <h2>⚡ Flink SQL — Running in Confluent Cloud</h2>
+                    <span class="modal-customer-meta">Real-time stream processing query</span>
+                </div>
+                <div class="flink-status-badge">● RUNNING</div>
+                <button class="modal-close" onclick="document.getElementById('flink-modal').style.display='none'">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="flink-info-section">
+                    <h3>📊 Architecture</h3>
+                    <div class="flink-architecture">
+                        <code>support.tickets + payments.events + orders.events + email.engagement</code>
+                        <span class="flink-arrow">→</span>
+                        <code>Flink SQL (1-min tumbling window)</code>
+                        <span class="flink-arrow">→</span>
+                        <code>customer.risk.scores</code>
+                    </div>
+                </div>
+                <div class="flink-info-section">
+                    <h3>🛠️ Step 1: Unified View</h3>
+                    <pre class="flink-code">CREATE VIEW unified_events AS
+SELECT customer_id, name, event_type, severity,
+       CAST(NULL AS DOUBLE) as amount,
+       CAST(NULL AS STRING) as reason,
+       subject, `$rowtime` as row_time
+FROM `support.tickets`
+UNION ALL
+SELECT customer_id, name, event_type,
+       CAST(NULL AS STRING) as severity,
+       amount, reason,
+       CAST(NULL AS STRING) as subject,
+       `$rowtime` as row_time
+FROM `payments.events`
+UNION ALL
+SELECT customer_id, name, event_type,
+       CAST(NULL AS STRING) as severity,
+       cart_value as amount,
+       CAST(NULL AS STRING) as reason,
+       CAST(NULL AS STRING) as subject,
+       `$rowtime` as row_time
+FROM `orders.events`
+UNION ALL
+SELECT customer_id, name, event_type,
+       CAST(NULL AS STRING) as severity,
+       CAST(NULL AS DOUBLE) as amount,
+       CAST(NULL AS STRING) as reason,
+       campaign as subject,
+       `$rowtime` as row_time
+FROM `email.engagement`;</pre>
+                </div>
+                <div class="flink-info-section">
+                    <h3>🚀 Step 2: Continuous Risk Scoring (Running Job)</h3>
+                    <pre class="flink-code">INSERT INTO `customer.risk.scores`
+SELECT
+    CAST(customer_id AS BYTES) AS key,
+    customer_id,
+    COUNT(CASE WHEN event_type = 'email_unsubscribe'
+          THEN 1 END) AS email_unsubs,
+    COUNT(CASE WHEN event_type = 'payment_failed'
+          THEN 1 END) AS payment_failures,
+    CASE
+        WHEN COUNT(CASE WHEN event_type = 'payment_failed'
+             THEN 1 END) >= 1
+             AND COUNT(CASE WHEN event_type = 'support_ticket'
+             THEN 1 END) >= 1 THEN 'CRITICAL'
+        WHEN COUNT(CASE WHEN event_type = 'support_ticket'
+             AND severity = 'high' THEN 1 END) >= 2 THEN 'HIGH'
+        WHEN COUNT(CASE WHEN event_type = 'email_unsubscribe'
+             THEN 1 END) >= 1 THEN 'MEDIUM'
+        ELSE 'LOW'
+    END AS risk_level,
+    COUNT(CASE WHEN event_type = 'support_ticket'
+          THEN 1 END) AS ticket_count,
+    CAST(window_end AS STRING) AS window_end
+FROM TABLE(
+    TUMBLE(TABLE unified_events,
+           DESCRIPTOR(row_time),
+           INTERVAL '1' MINUTE)
+)
+GROUP BY customer_id, window_start, window_end;</pre>
+                </div>
+                <div class="flink-info-section">
+                    <h3>📝 How It Works</h3>
+                    <ul class="flink-details">
+                        <li><strong>Source:</strong> 4 Kafka topics with JSON Schemas registered in Schema Registry</li>
+                        <li><strong>Processing:</strong> 1-minute tumbling window aggregation per customer</li>
+                        <li><strong>Risk Logic:</strong> payment_failed + support_ticket = CRITICAL, 2+ high severity tickets = HIGH</li>
+                        <li><strong>Sink:</strong> Writes to <code>customer.risk.scores</code> topic consumed by AI agents</li>
+                        <li><strong>Runtime:</strong> Confluent Cloud managed Flink — no infrastructure to manage</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

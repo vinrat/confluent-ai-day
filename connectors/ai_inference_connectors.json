@@ -1,0 +1,108 @@
+{
+  "name": "ai-inference-connector",
+  "config": {
+    "connector.class": "io.confluent.connect.http.HttpSinkConnector",
+    "topics": "ai.inference.triggers",
+    "tasks.max": "3",
+    "http.api.url": "https://api.anthropic.com/v1/messages",
+    "request.method": "POST",
+    "auth.type": "HEADER",
+    "connection.user": "x-api-key",
+    "connection.password": "${file:/secrets/claude-api-key.txt:api-key}",
+    "headers": "Content-Type:application/json|anthropic-version:2023-06-01",
+    "request.body.format": "json",
+    "batch.max.size": "10",
+    "batch.prefix": "",
+    "batch.suffix": "",
+    "batch.separator": "",
+    "retry.backoff.ms": "3000",
+    "max.retries": "3",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "transforms": "ExtractField,FormatRequest",
+    "transforms.ExtractField.type": "org.apache.kafka.connect.transforms.ExtractField$Value",
+    "transforms.ExtractField.field": "context_data",
+    "transforms.FormatRequest.type": "org.apache.kafka.connect.transforms.InsertField$Value",
+    "transforms.FormatRequest.static.field": "model",
+    "transforms.FormatRequest.static.value": "claude-3-sonnet-20240229"
+  }
+}
+
+{
+  "name": "vector-db-sink-connector", 
+  "config": {
+    "connector.class": "io.confluent.connect.elasticsearch.ElasticsearchSinkConnector",
+    "topics": "customer.rag.context",
+    "tasks.max": "2",
+    "connection.url": "http://milvus-standalone:19530",
+    "type.name": "_doc",
+    "key.ignore": "false",
+    "schema.ignore": "true",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter", 
+    "value.converter.schemas.enable": "false",
+    "transforms": "TimestampRouter,EmbeddingEnrichment",
+    "transforms.TimestampRouter.type": "org.apache.kafka.connect.transforms.TimestampRouter",
+    "transforms.TimestampRouter.topic.format": "customer-vectors-${timestamp}",
+    "transforms.TimestampRouter.timestamp.format": "yyyy-MM-dd",
+    "transforms.EmbeddingEnrichment.type": "io.confluent.connect.transforms.EmbeddingEnrichment$Value"
+  }
+}
+
+{
+  "name": "bedrock-model-connector",
+  "config": {
+    "connector.class": "io.confluent.connect.aws.lambda.AwsLambdaSinkConnector", 
+    "topics": "ai.inference.triggers",
+    "tasks.max": "5",
+    "aws.lambda.function.name": "revenueos-ai-inference",
+    "aws.lambda.invocation.type": "sync",
+    "aws.lambda.batch.size": "1",
+    "aws.access.key.id": "${file:/secrets/aws-credentials.txt:access-key}",
+    "aws.secret.access.key": "${file:/secrets/aws-credentials.txt:secret-key}",
+    "aws.lambda.configuration.region": "us-east-1",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "transforms": "AddMetadata",
+    "transforms.AddMetadata.type": "org.apache.kafka.connect.transforms.InsertField$Value",
+    "transforms.AddMetadata.static.field": "source_topic", 
+    "transforms.AddMetadata.static.value": "ai.inference.triggers"
+  }
+}
+
+{
+  "name": "model-results-processor",
+  "config": {
+    "connector.class": "io.confluent.connect.transforms.ScriptEngineTransform",
+    "topics": "ai.model.results",
+    "tasks.max": "2", 
+    "script.engine": "javascript",
+    "script": "var result = value; result.processed_timestamp = new Date().toISOString(); result.confidence_tier = result.confidence_score > 0.8 ? 'high' : result.confidence_score > 0.6 ? 'medium' : 'low'; result;",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
+
+{
+  "name": "real-time-embedding-generator",
+  "config": {
+    "connector.class": "io.confluent.connect.http.HttpSinkConnector",
+    "topics": "customer.events.enriched", 
+    "tasks.max": "3",
+    "http.api.url": "http://embedding-service:8080/embed",
+    "request.method": "POST",
+    "headers": "Content-Type:application/json",
+    "request.body.format": "json", 
+    "batch.max.size": "5",
+    "retry.backoff.ms": "2000",
+    "transforms": "ExtractContent,AddEmbeddingMetadata",
+    "transforms.ExtractContent.type": "org.apache.kafka.connect.transforms.ExtractField$Value",
+    "transforms.ExtractContent.field": "context_embedding_input",
+    "transforms.AddEmbeddingMetadata.type": "org.apache.kafka.connect.transforms.InsertField$Value",
+    "transforms.AddEmbeddingMetadata.static.field": "model_type",
+    "transforms.AddEmbeddingMetadata.static.value": "sentence-transformers"
+  }
+}

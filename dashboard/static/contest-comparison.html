@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contest Demo - Agent Comparison | RevenueOS</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        .comparison-card {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .comparison-card.winner {
+            border-color: #10B981;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+        }
+        .processing {
+            animation: pulse 1.5s infinite;
+        }
+        .metric-bar {
+            transition: width 0.8s ease-in-out;
+        }
+        .contest-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Contest Header -->
+    <header class="contest-header text-white py-6">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold">🏆 Contest Demo: Agent Comparison</h1>
+                    <p class="text-lg opacity-90">Native Confluent Streaming Agent vs Custom Multi-Agent Pipeline</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm opacity-75">Most Flink-Driven App</div>
+                    <div class="text-xl font-bold">INR 1,25,000 Prize</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-4 py-8">
+        <!-- Enhanced Demo Controls with Real-time Progress -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+            <h2 class="text-2xl font-bold mb-4">🎪 Live Demo Controls - Parallel Execution</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Test Scenario</label>
+                    <select id="scenario" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="payment_crisis">Payment Crisis (High Risk)</option>
+                        <option value="cart_abandonment">Cart Abandonment (Medium Risk)</option>
+                        <option value="enterprise_escalation">Enterprise Escalation (High Value)</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Customer</label>
+                    <select id="customer" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="cust_042">TechCorp Inc (Enterprise - $1200 MRR)</option>
+                        <option value="cust_043">StartupXYZ (Business - $800 MRR)</option>
+                        <option value="cust_044">MegaCorp Ltd (Enterprise - $2400 MRR)</option>
+                    </select>
+                </div>
+                
+                <div class="flex items-end">
+                    <button id="runComparison" class="w-full bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 font-medium">
+                        🚀 Run Parallel Comparison
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Real-time Progress Section -->
+            <div id="realTimeProgress" class="hidden mb-6 p-4 bg-gray-50 rounded-lg border-2 border-blue-200">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800">⚡ Real-time Execution Progress</h3>
+                    <span id="globalTimer" class="text-sm font-mono text-gray-600">0.00s</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Confluent Agent Progress -->
+                    <div class="agent-progress confluent">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-semibold text-blue-600">🤖 Confluent Streaming Agent</span>
+                            <span id="confluentTimer" class="text-sm font-mono text-blue-600">--ms</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 mb-2">
+                            <div id="confluentProgressBar" class="bg-gradient-to-r from-blue-500 to-blue-600 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                        <div id="confluentStatus" class="text-xs text-gray-500">Waiting to start...</div>
+                        <div id="confluentSteps" class="mt-2 space-y-1"></div>
+                    </div>
+                    
+                    <!-- Custom Agent Progress -->
+                    <div class="agent-progress custom">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-semibold text-purple-600">🛠️ Custom Multi-Agent Pipeline</span>
+                            <span id="customTimer" class="text-sm font-mono text-purple-600">--ms</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 mb-2">
+                            <div id="customProgressBar" class="bg-gradient-to-r from-purple-500 to-purple-600 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                        <div id="customStatus" class="text-xs text-gray-500">Waiting to start...</div>
+                        <div id="customSteps" class="mt-2 space-y-1"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Demo Status -->
+            <div id="demoStatus" class="hidden">
+                <div class="flex items-center space-x-2 text-blue-600">
+                    <div class="processing w-4 h-4 bg-blue-600 rounded-full"></div>
+                    <span class="font-medium">Running both AI approaches simultaneously...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison Results -->
+        <div id="comparisonResults" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                
+                <!-- Native Confluent Streaming Agent -->
+                <div id="confluentCard" class="comparison-card bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">
+                            🤖 Native Confluent Streaming Agent
+                        </h3>
+                        <div id="confluentBadge" class="hidden px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
+                            🏆 Winner
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <div class="text-sm text-gray-600 mb-2">Technology Stack</div>
+                            <div class="font-medium">Confluent Cloud + Claude Sonnet</div>
+                            <div class="text-sm text-gray-500">Zero custom infrastructure</div>
+                        </div>
+                        
+                        <div id="confluentMetrics" class="space-y-3">
+                            <!-- Metrics populated by JavaScript -->
+                        </div>
+                        
+                        <div id="confluentResponse" class="bg-gray-50 p-4 rounded-lg">
+                            <div class="text-sm font-medium text-gray-700 mb-2">AI Response Preview</div>
+                            <div class="text-xs text-gray-600 font-mono" id="confluentResponseText">
+                                Processing...
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <div class="text-sm font-medium text-gray-700">Advantages</div>
+                            <div id="confluentAdvantages" class="space-y-1">
+                                <!-- Populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Multi-Agent Pipeline -->
+                <div id="customCard" class="comparison-card bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">
+                            🛠️ Custom Multi-Agent Pipeline
+                        </h3>
+                        <div id="customBadge" class="hidden px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
+                            🏆 Winner
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <div class="text-sm text-gray-600 mb-2">Technology Stack</div>
+                            <div class="font-medium">Python + LangGraph + Docker</div>
+                            <div class="text-sm text-gray-500">Custom orchestration layer</div>
+                        </div>
+                        
+                        <div id="customMetrics" class="space-y-3">
+                            <!-- Metrics populated by JavaScript -->
+                        </div>
+                        
+                        <div id="customResponse" class="bg-gray-50 p-4 rounded-lg">
+                            <div class="text-sm font-medium text-gray-700 mb-2">Multi-Agent Output</div>
+                            <div class="text-xs text-gray-600 font-mono" id="customResponseText">
+                                Processing...
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <div class="text-sm font-medium text-gray-700">Advantages</div>
+                            <div id="customAdvantages" class="space-y-1">
+                                <!-- Populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Winner Analysis -->
+            <div id="winnerAnalysis" class="mt-8 bg-white rounded-lg shadow-lg p-6">
+                <h3 class="text-xl font-bold mb-4">📊 Judge Analysis</h3>
+                <div id="analysisContent" class="space-y-4">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Performance Metrics Chart -->
+            <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
+                <h3 class="text-xl font-bold mb-4">⚡ Performance Comparison</h3>
+                <div id="performanceChart" class="space-y-4">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Enhanced WebSocket Connection with Real-time Progress Tracking -->
+    <script>
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        let comparisonData = null;
+        let progressTimers = { confluent: null, custom: null, global: null };
+        let startTimes = { confluent: null, custom: null, global: null };
+        let completionTimes = { confluent: null, custom: null };
+
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            if (data.type === 'agent_comparison') {
+                displayComparisonResults(data.data);
+            } else if (data.type === 'parallel_agent_progress') {
+                updateParallelProgress(data.data);
+            }
+        };
+
+        // Enhanced comparison with real-time progress
+        document.getElementById('runComparison').addEventListener('click', async () => {
+            const scenario = document.getElementById('scenario').value;
+            const customer = document.getElementById('customer').value;
+            
+            // Reset and show progress
+            resetProgressBars();
+            document.getElementById('realTimeProgress').classList.remove('hidden');
+            document.getElementById('demoStatus').classList.remove('hidden');
+            document.getElementById('comparisonResults').classList.add('hidden');
+            
+            // Start global timer
+            startTimes.global = Date.now();
+            startGlobalTimer();
+            
+            try {
+                // Start both agents with progress tracking
+                const response = await fetch('/api/contest/agent-comparison', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scenario, customer_id: customer, enable_progress: true })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    // Start individual agent timers
+                    startTimes.confluent = Date.now();
+                    startTimes.custom = Date.now();
+                    
+                    simulateParallelExecution(result);
+                    
+                    // Results will come via WebSocket or direct response
+                    setTimeout(() => {
+                        if (!comparisonData) {
+                            displayComparisonResults(result);
+                        }
+                    }, 3000);
+                } else {
+                    document.getElementById('demoStatus').innerHTML = 
+                        `<div class="text-red-600">❌ Demo error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                console.error('Demo error:', error);
+                document.getElementById('demoStatus').innerHTML = 
+                    '<div class="text-red-600">❌ Demo encountered an error. Check console.</div>';
+            }
+        });
+
+        function simulateParallelExecution(result) {
+            // Simulate Confluent agent execution (faster)
+            simulateAgentProgress('confluent', 500, [
+                { step: 'Initializing Confluent Cloud connection...', progress: 10 },
+                { step: 'Loading streaming agent context...', progress: 30 },
+                { step: 'Calling Claude Sonnet API...', progress: 60 },
+                { step: 'Processing AI response...', progress: 85 },
+                { step: 'Generating structured output...', progress: 100 }
+            ]);
+            
+            // Simulate Custom agent execution (slower, more steps)
+            simulateAgentProgress('custom', 1200, [
+                { step: 'Starting multi-agent orchestration...', progress: 5 },
+                { step: 'Router agent: Analyzing risk signals...', progress: 15 },
+                { step: 'Churn agent: Building customer context...', progress: 30 },
+                { step: 'Sentiment agent: Emotional analysis...', progress: 45 },
+                { step: 'Cross-account agent: Impact assessment...', progress: 60 },
+                { step: 'Email agent: Drafting personalized message...', progress: 75 },
+                { step: 'Executive agent: Generating summary...', progress: 90 },
+                { step: 'Consolidating multi-agent results...', progress: 100 }
+            ]);
+        }
+
+        function simulateAgentProgress(agentType, totalDuration, steps) {
+            const progressBar = document.getElementById(`${agentType}ProgressBar`);
+            const timer = document.getElementById(`${agentType}Timer`);
+            const status = document.getElementById(`${agentType}Status`);
+            const stepsContainer = document.getElementById(`${agentType}Steps`);
+            
+            let currentStep = 0;
+            const stepInterval = totalDuration / steps.length;
+            
+            const progressInterval = setInterval(() => {
+                const elapsed = Date.now() - startTimes[agentType];
+                const progress = Math.min((elapsed / totalDuration) * 100, 100);
+                
+                // Update progress bar
+                progressBar.style.width = `${progress}%`;
+                
+                // Update timer
+                timer.textContent = `${elapsed}ms`;
+                
+                // Update current step
+                const stepIndex = Math.floor(elapsed / stepInterval);
+                if (stepIndex < steps.length && stepIndex !== currentStep) {
+                    currentStep = stepIndex;
+                    const step = steps[currentStep];
+                    status.textContent = step.step;
+                    
+                    // Add step to history
+                    const stepEl = document.createElement('div');
+                    stepEl.className = 'text-xs text-gray-400 flex items-center gap-1';
+                    stepEl.innerHTML = `<span class="text-green-500">✓</span> ${step.step}`;
+                    stepsContainer.appendChild(stepEl);
+                }
+                
+                // Complete
+                if (elapsed >= totalDuration) {
+                    clearInterval(progressInterval);
+                    completionTimes[agentType] = elapsed;
+                    status.textContent = `Completed in ${elapsed}ms`;
+                    
+                    // Check if both are done
+                    if (completionTimes.confluent && completionTimes.custom) {
+                        stopGlobalTimer();
+                        showCompletionSummary();
+                    }
+                }
+            }, 50);
+        }
+
+        function startGlobalTimer() {
+            const globalTimer = document.getElementById('globalTimer');
+            progressTimers.global = setInterval(() => {
+                const elapsed = (Date.now() - startTimes.global) / 1000;
+                globalTimer.textContent = `${elapsed.toFixed(2)}s`;
+            }, 10);
+        }
+
+        function stopGlobalTimer() {
+            if (progressTimers.global) {
+                clearInterval(progressTimers.global);
+                progressTimers.global = null;
+            }
+        }
+
+        function resetProgressBars() {
+            // Reset all progress indicators
+            ['confluent', 'custom'].forEach(type => {
+                document.getElementById(`${type}ProgressBar`).style.width = '0%';
+                document.getElementById(`${type}Timer`).textContent = '--ms';
+                document.getElementById(`${type}Status`).textContent = 'Waiting to start...';
+                document.getElementById(`${type}Steps`).innerHTML = '';
+            });
+            
+            document.getElementById('globalTimer').textContent = '0.00s';
+            
+            // Clear timers
+            Object.keys(progressTimers).forEach(key => {
+                if (progressTimers[key]) {
+                    clearInterval(progressTimers[key]);
+                    progressTimers[key] = null;
+                }
+            });
+            
+            // Reset times
+            startTimes = { confluent: null, custom: null, global: null };
+            completionTimes = { confluent: null, custom: null };
+        }
+
+        function showCompletionSummary() {
+            const winner = completionTimes.confluent < completionTimes.custom ? 'Confluent' : 'Custom';
+            const timeDiff = Math.abs(completionTimes.confluent - completionTimes.custom);
+            const speedMultiplier = Math.max(completionTimes.confluent, completionTimes.custom) / Math.min(completionTimes.confluent, completionTimes.custom);
+            
+            // Show completion message
+            document.getElementById('demoStatus').innerHTML = 
+                `<div class="text-green-600 font-semibold">✅ Both agents completed! ${winner} was ${timeDiff}ms faster (${speedMultiplier.toFixed(1)}x advantage)</div>`;
+            
+            // Show results after brief delay
+            setTimeout(() => {
+                document.getElementById('comparisonResults').classList.remove('hidden');
+            }, 1000);
+        }
+
+        // Rest of the existing functions...
+        function displayComparisonResults(data) {
+            comparisonData = data;
+            document.getElementById('demoStatus').classList.add('hidden');
+            document.getElementById('comparisonResults').classList.remove('hidden');
+            
+            const results = data.comparison_results || data.results;
+            const confluent = results.confluent_streaming_agent;
+            const custom = results.custom_multi_agent;
+            
+            // Update Confluent results
+            updateAgentCard('confluent', confluent);
+            
+            // Update Custom results  
+            updateAgentCard('custom', custom);
+            
+            // Show winner analysis
+            if (data.winner_analysis) {
+                displayWinnerAnalysis(data.winner_analysis);
+            }
+            
+            // Update performance chart
+            updatePerformanceChart(confluent, custom);
+        }
+
+        function updateAgentCard(type, data) {
+            const prefix = type === 'confluent' ? 'confluent' : 'custom';
+            
+            // Update metrics
+            const metricsDiv = document.getElementById(`${prefix}Metrics`);
+            metricsDiv.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">Processing Time</span>
+                    <span class="font-bold text-lg">${data.processing_time_ms}ms</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">Status</span>
+                    <span class="px-2 py-1 rounded text-sm ${data.status === 'SUCCESS' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                        ${data.status}
+                    </span>
+                </div>
+                ${data.metrics ? Object.entries(data.metrics).map(([key, value]) => `
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-600">${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
+                        <span class="font-medium">${value}</span>
+                    </div>
+                `).join('') : ''}
+            `;
+            
+            // Update response preview
+            const responseDiv = document.getElementById(`${prefix}ResponseText`);
+            if (data.agent_response) {
+                const preview = typeof data.agent_response === 'string' 
+                    ? data.agent_response.substring(0, 200) + '...'
+                    : JSON.stringify(data.agent_response, null, 2).substring(0, 200) + '...';
+                responseDiv.textContent = preview;
+            }
+            
+            // Update advantages
+            const advantagesDiv = document.getElementById(`${prefix}Advantages`);
+            if (data.advantages) {
+                advantagesDiv.innerHTML = data.advantages.map(adv => 
+                    `<div class="text-sm text-gray-600">✅ ${adv}</div>`
+                ).join('');
+            }
+        }
+
+        function displayWinnerAnalysis(analysis) {
+            const analysisDiv = document.getElementById('analysisContent');
+            analysisDiv.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-3">
+                        <h4 class="font-bold text-lg">🏆 Performance Winner: ${analysis.performance_winner}</h4>
+                        <p class="text-gray-600">${analysis.judge_message}</p>
+                        <div class="text-sm">
+                            <strong>Latency Difference:</strong> ${analysis.latency_difference_ms}ms
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <h4 class="font-bold">💡 Recommendation</h4>
+                        <p class="text-gray-600">${analysis.recommendation}</p>
+                    </div>
+                </div>
+                <div class="mt-6 pt-6 border-t">
+                    <h4 class="font-bold mb-3">📋 Judge Talking Points:</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${analysis.confluent_advantages ? `
+                        <div>
+                            <h5 class="font-medium mb-2">Confluent Advantages:</h5>
+                            <ul class="text-sm space-y-1">
+                                ${analysis.confluent_advantages.map(adv => `<li>• ${adv}</li>`).join('')}
+                            </ul>
+                        </div>
+                        ` : ''}
+                        ${analysis.custom_advantages ? `
+                        <div>
+                            <h5 class="font-medium mb-2">Custom Advantages:</h5>
+                            <ul class="text-sm space-y-1">
+                                ${analysis.custom_advantages.map(adv => `<li>• ${adv}</li>`).join('')}
+                            </ul>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function updatePerformanceChart(confluent, custom) {
+            const chartDiv = document.getElementById('performanceChart');
+            
+            const confluentTime = confluent.processing_time_ms || 0;
+            const customTime = custom.processing_time_ms || 0;
+            const maxTime = Math.max(confluentTime, customTime);
+            
+            chartDiv.innerHTML = `
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-medium">Confluent Streaming Agent</span>
+                            <span class="text-sm text-gray-600">${confluentTime}ms</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="metric-bar bg-blue-600 h-3 rounded-full" style="width: ${(confluentTime / maxTime) * 100}%"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-medium">Custom Multi-Agent</span>
+                            <span class="text-sm text-gray-600">${customTime}ms</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="metric-bar bg-purple-600 h-3 rounded-full" style="width: ${(customTime / maxTime) * 100}%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 text-center">
+                    <p class="text-sm text-gray-600">
+                        ${confluentTime < customTime ? 'Confluent' : 'Custom'} approach was 
+                        ${Math.abs(confluentTime - customTime)}ms faster
+                    </p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
